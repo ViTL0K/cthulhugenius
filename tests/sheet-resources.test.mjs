@@ -17,10 +17,39 @@ function sheet(data={}){
  const input=(key,value)=>{const el=body.querySelector('[data-sheet-key="'+key+'"]');el.value=value;body.oninput({target:el});};recalc();
  return {context,read,input,recalc,snapshot:()=>structuredClone(context.saved),editable:key=>{context.f=fields.find(f=>f.name===key);return vm.runInContext("!(f.readonly&&!combatOverrideFields.has(f.name))",context);}};
 }
-test('sanity starts at POW and Dodge starts at half DEX with hard/extreme values and combat copy',()=>{
- const ui=sheet({POW:'50',DEX:'61',CON:'50',SIZ:'55'});assert.equal(ui.read('StartingSanity'),'50');assert.equal(ui.read('CurrentSanity'),'50');assert.equal(ui.read('Skill_54'),'30');assert.equal(ui.read('Skill_54_half'),'15');assert.equal(ui.read('Skill_54_fifth'),'6');assert.equal(ui.read('Dodge_Copy'),'30');assert.equal(ui.read('CurrentHP'),'');assert.equal(ui.read('CurrentMagic'),'');
- ui.input('POW','65');ui.input('DEX','75');assert.equal(ui.read('StartingSanity'),'65');assert.equal(ui.read('CurrentSanity'),'65');assert.equal(ui.read('Skill_54'),'37');assert.equal(ui.read('Skill_54_fifth'),'7');
- ui.input('Skill_54','60');ui.input('DEX','80');assert.equal(ui.read('Skill_54'),'60');assert.equal(ui.read('Dodge_Copy'),'60');assert.equal(ui.read('Skill_54_half'),'30');
+test('starting sanity is editable and drives current sanity and the threshold independently of POW',()=>{
+ const ui=sheet({POW:'50',DEX:'61',CON:'50',SIZ:'55'});
+ assert.equal(ui.editable('StartingSanity'),true);
+ assert.equal(ui.read('StartingSanity'),'');
+ assert.equal(ui.read('CurrentSanity'),'');
+ assert.equal(ui.read('MaxSanity'),'99');
+ ui.input('StartingSanity','60');
+ assert.equal(ui.read('CurrentSanity'),'60');
+ assert.equal(ui.read('InsaneSanity'),'12');
+ ui.input('POW','65');
+ assert.equal(ui.read('StartingSanity'),'60');
+ assert.equal(ui.read('CurrentSanity'),'60');
+ ui.input('Skill_22','9');
+ assert.equal(ui.read('MaxSanity'),'90');
+ const reloaded=sheet(ui.snapshot());
+ reloaded.input('StartingSanity','61');
+ assert.equal(reloaded.read('CurrentSanity'),'61');
+ assert.equal(reloaded.read('InsaneSanity'),'12');
+});
+test('Dodge starts at half DEX, including hard, extreme and combat values',()=>{
+ const ui=sheet({DEX:'61'});
+ assert.equal(ui.read('Skill_54'),'30');
+ assert.equal(ui.read('Skill_54_half'),'15');
+ assert.equal(ui.read('Skill_54_fifth'),'6');
+ assert.equal(ui.read('Dodge_Copy'),'30');
+ ui.input('DEX','75');
+ assert.equal(ui.read('Skill_54'),'37');
+ assert.equal(ui.read('Skill_54_fifth'),'7');
+ ui.input('Skill_54','60');
+ ui.input('DEX','80');
+ assert.equal(ui.read('Skill_54'),'60');
+ assert.equal(ui.read('Dodge_Copy'),'60');
+ assert.equal(ui.read('Skill_54_half'),'30');
 });
 test('starting and current HP/MP accept manual edits, persist on reopen and clearing a resource keeps it blank',()=>{
  const ui=sheet({POW:'50',DEX:'60',CON:'50',SIZ:'55'});for(const key of ['StartingHP','CurrentHP','StartingMagic','CurrentMagic'])assert.equal(ui.editable(key),true);
@@ -28,7 +57,7 @@ test('starting and current HP/MP accept manual edits, persist on reopen and clea
  const loaded=sheet(ui.snapshot());assert.equal(loaded.read('StartingHP'),'15');assert.equal(loaded.read('StartingMagic'),'20');assert.equal(loaded.read('CurrentHP'),'4');assert.equal(loaded.read('CurrentMagic'),'0');loaded.input('StartingHP','');loaded.input('StartingMagic','');assert.equal(loaded.read('StartingHP'),'');assert.equal(loaded.read('StartingMagic'),'');assert.equal(loaded.read('CurrentHP'),'4');assert.equal(loaded.read('CurrentMagic'),'0');
 });
 test('saved sanity, skill improvements and zero current resources survive automatic initialization and stat changes',()=>{
- const ui=sheet({POW:'70',DEX:'60',CON:'50',SIZ:'50',StartingSanity:'55',CurrentSanity:'0',Skill_54:'65',CurrentHP:'0',CurrentMagic:'0'});ui.input('POW','80');ui.input('DEX','80');assert.equal(ui.read('StartingSanity'),'80');assert.equal(ui.read('CurrentSanity'),'0');assert.equal(ui.read('Skill_54'),'65');assert.equal(ui.read('CurrentHP'),'0');assert.equal(ui.read('CurrentMagic'),'0');
+ const ui=sheet({POW:'70',DEX:'60',CON:'50',SIZ:'50',StartingSanity:'55',CurrentSanity:'0',Skill_54:'65',CurrentHP:'0',CurrentMagic:'0'});ui.input('POW','80');ui.input('DEX','80');assert.equal(ui.read('StartingSanity'),'55');assert.equal(ui.read('CurrentSanity'),'0');assert.equal(ui.read('Skill_54'),'65');assert.equal(ui.read('CurrentHP'),'0');assert.equal(ui.read('CurrentMagic'),'0');
  ui.input('Dodge_Copy','75');assert.equal(ui.read('Skill_54'),'75');ui.input('DEX','90');assert.equal(ui.read('Skill_54'),'75');
 });
 
@@ -38,9 +67,9 @@ test('unentered skills stay completely blank and clearing a selected skill remov
  assert.equal(ui.read('Skill_39_half'),'20');assert.equal(ui.read('Skill_39_fifth'),'8');ui.input('Skill_39','');assert.equal(ui.read('Skill_39_half'),'');assert.equal(ui.read('Skill_39_fifth'),'');
  ui.input('Skill_1','0');assert.equal(ui.read('Skill_1_half'),'0');assert.equal(ui.read('Skill_1_fifth'),'0');
 });
-test('POW updates old starting sanity while manual current sanity, health and magic remain untouched',()=>{
- const ui=sheet({POW:'65',DEX:'60',StartingSanity:'50',CurrentSanity:'31',StartingHP:'19',CurrentHP:'7',StartingMagic:'13',CurrentMagic:'4',combatOverrides:{StartingHP:'10',StartingMagic:'10'}});assert.equal(ui.read('StartingSanity'),'65');assert.equal(ui.read('CurrentSanity'),'31');
- ui.input('POW','75');assert.equal(ui.read('StartingSanity'),'75');assert.equal(ui.read('CurrentSanity'),'31');for(const [key,value]of [['StartingHP','19'],['CurrentHP','7'],['StartingMagic','13'],['CurrentMagic','4']])assert.equal(ui.read(key),value);
+test('older sheets preserve their starting and current sanity when POW changes',()=>{
+ const ui=sheet({POW:'65',DEX:'60',StartingSanity:'50',CurrentSanity:'31',StartingHP:'19',CurrentHP:'7',StartingMagic:'13',CurrentMagic:'4',combatOverrides:{StartingHP:'10',StartingMagic:'10'}});assert.equal(ui.read('StartingSanity'),'50');assert.equal(ui.read('CurrentSanity'),'31');
+ ui.input('POW','75');assert.equal(ui.read('StartingSanity'),'50');ui.input('StartingSanity','73');assert.equal(ui.read('StartingSanity'),'73');assert.equal(ui.read('CurrentSanity'),'31');for(const [key,value]of [['StartingHP','19'],['CurrentHP','7'],['StartingMagic','13'],['CurrentMagic','4']])assert.equal(ui.read(key),value);
  ui.input('CurrentSanity','0');ui.input('POW','80');assert.equal(ui.read('CurrentSanity'),'0');const loaded=sheet(ui.snapshot());assert.equal(loaded.read('StartingHP'),'19');assert.equal(loaded.read('CurrentSanity'),'0');
 });
 
@@ -61,4 +90,30 @@ test('actual cloud save and reload retain manual HP/MP including cleared fields 
   const table=prepared?'game_character_sheets':'investigator_sheets';const result=await bridge({table,op:'select',filters:[['eq','game_id',game]]});assert.equal(result.data.length,1);const loaded=sheet(result.data[0].sheet);
   loaded.input('POW','80');loaded.input('CON','70');assert.equal(loaded.read('StartingHP'),'17');assert.equal(loaded.read('CurrentHP'),'3');assert.equal(loaded.read('StartingMagic'),'');assert.equal(loaded.read('CurrentMagic'),'0');
  }
+});
+
+test('attack rolls use the saved weapon percentage and keep the weapon name in translated chat',async()=>{
+ const ui=sheet({Weapon_Regular1:'40%','Текстовое поле 18':'Пістолет'});
+ assert.equal(ui.read('Weapon_Hard1'),'20');
+ assert.equal(ui.read('Weapon_Extreme1'),'8');
+ const status={textContent:'',dataset:{}};
+ const context=ui.context;
+ let recorded;
+ Object.assign(context,{
+  $:selector=>selector==='#sheetRollStatus'?status:selector==='#sheetSettingsToggle'?null:context.body.querySelector(selector),
+  uiText:value=>value,activeSheetLanguage:()=> 'en',state:{role:'keeper'},modal:{open:true},
+  flushOpenSheet:async()=>true,rollDie:()=>17,performRoll:async roll=>{recorded=roll;return true;},
+ });
+ vm.runInContext(readFileSync(new URL('../public/locale.js',import.meta.url),'utf8'),context);
+ context.locale=context.window.cthLocale;
+ vm.runInContext(source.slice(source.indexOf('  function sheetRollLabel('),source.indexOf('  function sheetShortcutName(')),context);
+ vm.runInContext(source.slice(source.indexOf('  function classifyRoll('),source.indexOf('  function rollCheck(')),context);
+ await context.rollSheetCheck({dataset:{sheetRoll:'Weapon_Regular1'}});
+ assert.equal(recorded.check.target,40);
+ assert.equal(recorded.check.outcomeId,'hard');
+ assert.equal(recorded.check.literal,'Пістолет');
+ assert.equal(recorded.visibility,'all');
+ assert.match(status.textContent,/Attack roll · Пістолет/);
+ await context.rollSheetCheck({dataset:{sheetRoll:'Weapon_Regular2'}});
+ assert.match(status.textContent,/Впиши відсоток атаки/);
 });

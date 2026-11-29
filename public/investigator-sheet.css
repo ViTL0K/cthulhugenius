@@ -30,3 +30,11 @@ body .sheet-pdf-page .sheet-pdf-text:autofill {
   background-clip: text !important;
   box-shadow: none !important;
 }
+
+.sheet-pdf-page .sheet-attack-roll {
+  color: #6c4719;
+  font: clamp(10px, 1.8cqw, 17px)/1 system-ui, sans-serif;
+}
+.sheet-pdf-page .sheet-attack-roll:focus-visible {
+  outline-offset: 1px;
+}

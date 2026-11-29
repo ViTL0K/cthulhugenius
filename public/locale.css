@@ -7,3 +7,14 @@
 .sheet-pdf-pages:not([lang="uk"]) .sheet-skill-base{display:none}
 .sheet-pdf-actions select{width:auto}
 .sheet-print-rule{border-top:1px solid #57493c}
+
+/* The label fitter measures Georgia. Portal-wide font choices must use the same metrics here. */
+body[data-portal-font] .sheet-pdf-page .sheet-print-label {
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+.sheet-print-label {
+  overflow: hidden;
+}
+.sheet-print-label.vertical {
+  overflow: visible;
+}

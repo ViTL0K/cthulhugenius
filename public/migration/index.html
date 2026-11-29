@@ -291,10 +291,10 @@ body:has(#roomView.active){overflow:hidden}
 </style>
 <link rel="stylesheet" href="/portal-rules.css?v=51">
 
-<link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=110"></script>
-<script src="/sheet-print-labels.js?v=78"></script>
-<script src="/localized-sheet.js?v=78"></script>
+<link rel="stylesheet" href="/locale.css?v=113">
+<script src="/locale.js?v=113"></script>
+<script src="/sheet-print-labels.js?v=113"></script>
+<script src="/localized-sheet.js?v=113"></script>
 <style>
 .site-update-notice{position:fixed;z-index:1000;inset:max(12px,env(safe-area-inset-top)) 12px auto;margin:auto;width:max-content;max-width:calc(100% - 24px);padding:12px 18px;border:1px solid #e1c480;border-radius:8px;background:#e1c480;color:#1d2119;font:400 1rem/1.45 system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px #0006;cursor:pointer}
 .site-update-notice strong{font-weight:750}
@@ -307,10 +307,10 @@ body:has(#roomView.active){overflow:hidden}
 <link rel="icon" href="/favicon.ico?v=97" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=97"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=97">
 <link rel="stylesheet" href="/portal-fonts.css?v=102"><link rel="stylesheet" href="/material-library.css?v=109"><script defer src="/portal-fonts.js?v=102"></script>
 <link rel="stylesheet" href="/portal-appearance.css?v=102"><script defer src="/portal-appearance.js?v=102"></script>
-<link rel="stylesheet" href="/portal-tour.css?v=99"><script defer src="/portal-tour.js?v=99"></script>
+<link rel="stylesheet" href="/portal-tour.css?v=99"><script defer src="/portal-tour.js?v=113"></script>
 <link rel="stylesheet" href="/portal-room.css?v=108">
 <style>body[data-admin-embedded] main.app,body[data-admin-embedded] #siteUpdateNotice,body[data-admin-embedded] [data-action="site-management"]{display:none!important}body[data-admin-embedded]{min-height:100dvh}body[data-admin-embedded] dialog:not(.library-editor):not(.library-access-popup){width:calc(100vw - 12px);max-width:none;max-height:calc(100dvh - 12px);margin:auto}body[data-admin-embedded] dialog.library-browser{height:calc(100dvh - 12px)}body[data-admin-embedded]:has(dialog[open]) #embedded-editor-status{display:none}#embedded-editor-status{padding:24px;color:var(--muted)}</style>
-<link rel="stylesheet" href="/investigator-sheet.css?v=103">
+<link rel="stylesheet" href="/investigator-sheet.css?v=113">
 </head>
 <body>
 <main class="app">
@@ -373,7 +373,7 @@ body:has(#roomView.active){overflow:hidden}
         <button class="room-sheet-tab" id="mySheetTab" type="button" data-action="my-sheet-tab" aria-haspopup="dialog" hidden><span data-ui-text="Мій лист">Мій лист</span></button>
         <div class="map-staging"><button type="button" id="pastMaterials" class="chat-target"><span data-ui-text="Минулі матеріали">Минулі матеріали</span></button><span id="materialShelfLabel">Приховані матеріали</span> · <b id="stagedCount">0</b><br><button class="chat-target" data-action="clues" id="materialShelfButton">Відкрити →</button></div><input id="uploadInput" class="scene-upload" type="file" multiple accept="image/*,.pdf,.png,.jpg,.jpeg,.webp">
       </div></section>
-      <aside class="toolbox"><h3><span data-ui-text="Інструменти">Інструменти</span></h3><div class="tool-group player-only"><span data-ui-text="Дослідник">Дослідник</span></div><button class="tool-btn player-only" data-action="sheet"><span>♙</span> <span data-ui-text="Лист персонажа">Лист персонажа</span></button><button class="tool-btn player-only" data-action="rules"><span>⌘</span> <span data-ui-text="Правила гри">Правила гри</span></button><div class="tool-group keeper-only"><span data-ui-text="Ведучий">Ведучий</span></div><button class="tool-btn keeper-only" hidden data-action="notes"><span>▧</span> <span data-ui-text="Мої нотатки">Мої нотатки</span> <span id="noteCount" class="count">0</span></button><button class="tool-btn keeper-only" data-action="edit-member-sheets"><span>▤</span> <span data-ui-text="Листи персонажів гравців">Листи персонажів гравців</span></button><button class="tool-btn keeper-only" data-action="adventure-pdfs"><span>▧</span> <span data-ui-text="Завантажені файли">Завантажені файли</span></button><button class="tool-btn keeper-only" hidden data-action="show-room-announcement"><span>◈</span><span>Показати всім</span></button><div class="tool-group"><span data-ui-text="Сесія">Сесія</span></div><button class="tool-btn" data-action="game-info"><span>▤</span> <span data-ui-text="Інформація про гру">Інформація про гру</span></button><button class="tool-btn" data-action="clues"><span>✉</span> <span id="clueToolLabel">Підказки</span> <span id="clueCount" class="count">0</span></button><details class="dice-panel" id="dicePanel" open><summary><span>⚄</span> <span data-ui-text="Кидки кубиків">Кидки кубиків</span></summary><div class="dice-dock"><div class="dice-controls"><input id="diceCount" type="number" min="1" max="20" value="1" aria-label="Кількість кубиків" data-ui-aria-label="Кількість кубиків"><select id="diceSides" aria-label="Тип кубика" data-ui-aria-label="Тип кубика"><option value="100">К100</option><option value="20">К20</option><option value="12">К12</option><option value="10">К10</option><option value="8">К8</option><option value="6">К6</option><option value="4">К4</option></select><label class="dice-mode" id="rollModeLabel"><span data-ui-text="Результат">Результат</span><select id="rollMode"><option value="keeper" data-ui-text="Кидок ведучому">Кидок ведучому</option><option value="all" data-ui-text="Показати всім">Показати всім</option></select></label><button class="btn primary dice-roll-btn" data-action="scene-roll"><span data-ui-text="Кинути">Кинути</span></button></div><div id="sceneDiceResult" class="dice-result"></div></div></details><details class="audio-panel" id="audioPanel" open><summary>♫ <span data-ui-text="Аудіомікшер">Аудіомікшер</span></summary><div class="audio-panel-body"><div id="spotifyPlayerHost" hidden></div><div id="youtubePlayerHost" class="audio-engine" aria-hidden="true"></div><p id="audioStatus" class="audio-status" data-ui-text="Додай посилання на YouTube, YouTube Music або Spotify.">Додай посилання на YouTube, YouTube Music або Spotify.</p><div class="audio-controls"><button class="btn" type="button" data-action="audio-previous" title="Попередній трек" data-ui-title="Попередній трек">◀</button><button class="btn primary" type="button" data-action="audio-toggle" id="audioToggle">▶ Відтворити</button><button class="btn" type="button" data-action="audio-next" title="Наступний трек" data-ui-title="Наступний трек">▶|</button></div><div class="audio-timeline"><input id="audioSeek" type="range" min="0" max="1" value="0" step="0.1" disabled aria-label="Позиція аудіотреку"><output id="audioTime" for="audioSeek">00:00 / --:--</output></div><label class="audio-volume-label"><span data-ui-text="Гучність">Гучність</span> <input id="audioVolume" type="range" min="0" max="100" value="50" aria-label="Гучність музики" data-ui-aria-label="Гучність музики"><span id="audioVolumeValue">50%</span></label><form id="audioTrackForm" class="audio-add-form"><input id="audioTrackUrl" type="url" placeholder="Посилання YouTube або Spotify" data-ui-placeholder="Посилання YouTube або Spotify" required><input id="audioTrackName" type="text" maxlength="60" placeholder="Назва (необов’язково)" data-ui-placeholder="Назва (необов’язково)"><button class="btn" type="submit"><span data-ui-text="Додати">Додати</span></button></form><button class="btn" type="button" id="audioListenHere" hidden></button><div id="audioTrackList" class="audio-track-list"></div></div></details></aside>
+      <aside class="toolbox"><h3><span data-ui-text="Інструменти">Інструменти</span></h3><div class="tool-group player-only"><span data-ui-text="Дослідник">Дослідник</span></div><button class="tool-btn player-only" data-action="sheet"><span>♙</span> <span data-ui-text="Лист персонажа">Лист персонажа</span></button><button class="tool-btn player-only" data-action="rules"><span>⌘</span> <span data-ui-text="Правила гри">Правила гри</span></button><div class="tool-group keeper-only"><span data-ui-text="Ведучий">Ведучий</span></div><button class="tool-btn keeper-only" hidden data-action="notes"><span>▧</span> <span data-ui-text="Мої нотатки">Мої нотатки</span> <span id="noteCount" class="count">0</span></button><button class="tool-btn keeper-only" data-action="edit-member-sheets"><span>▤</span> <span data-ui-text="Листи персонажів гравців">Листи персонажів гравців</span></button><button class="tool-btn keeper-only" data-action="adventure-pdfs"><span>▧</span> <span data-ui-text="Завантажені файли">Завантажені файли</span></button><button class="tool-btn keeper-only" hidden data-action="show-room-announcement"><span>◈</span><span>Показати всім</span></button><div class="tool-group"><span data-ui-text="Сесія">Сесія</span></div><button class="tool-btn" data-action="game-info"><span>▤</span> <span data-ui-text="Інформація про гру">Інформація про гру</span></button><button class="tool-btn" data-action="clues"><span>✉</span> <span id="clueToolLabel">Підказки</span> <span id="clueCount" class="count">0</span></button><details class="dice-panel" id="dicePanel" open><summary><span>⚄</span> <span data-ui-text="Кидки кубиків">Кидки кубиків</span></summary><div class="dice-dock"><div class="dice-controls"><input id="diceCount" type="number" min="1" max="20" value="1" aria-label="Кількість кубиків" data-ui-aria-label="Кількість кубиків"><select id="diceSides" aria-label="Тип кубика" data-ui-aria-label="Тип кубика"><option value="100">К100</option><option value="20">К20</option><option value="12">К12</option><option value="10">К10</option><option value="8">К8</option><option value="6">К6</option><option value="4">К4</option></select><label class="dice-mode" id="rollModeLabel"><span data-ui-text="Результат">Результат</span><select id="rollMode"><option value="keeper" data-ui-text="Кидок ведучому">Кидок ведучому</option><option value="all" data-ui-text="Показати всім">Показати всім</option></select></label><button class="btn primary dice-roll-btn" data-action="scene-roll"><span data-ui-text="Кинути">Кинути</span></button></div><div id="sceneDiceResult" class="dice-result"></div></div></details><details class="audio-panel" id="audioPanel" open><summary>♫ <span data-ui-text="Аудіомікшер">Аудіомікшер</span></summary><div class="audio-panel-body"><div id="spotifyPlayerHost" hidden></div><div id="youtubePlayerHost" class="audio-engine" aria-hidden="true"></div><p id="audioStatus" class="audio-status" data-ui-text="Додай посилання на YouTube, YouTube Music або Spotify.">Додай посилання на YouTube, YouTube Music або Spotify.</p><p class="audio-note" id="playerMusicNotice" hidden data-ui-text="Музикою керує ведучий.">Музикою керує ведучий.</p><div class="audio-controls"><button class="btn" type="button" data-action="audio-previous" title="Попередній трек" data-ui-title="Попередній трек">◀</button><button class="btn primary" type="button" data-action="audio-toggle" id="audioToggle">▶ Відтворити</button><button class="btn" type="button" data-action="audio-next" title="Наступний трек" data-ui-title="Наступний трек">▶|</button></div><div class="audio-timeline"><input id="audioSeek" type="range" min="0" max="1" value="0" step="0.1" disabled aria-label="Позиція аудіотреку"><output id="audioTime" for="audioSeek">00:00 / --:--</output></div><label class="audio-volume-label"><span data-ui-text="Гучність">Гучність</span> <input id="audioVolume" type="range" min="0" max="100" value="50" aria-label="Гучність музики" data-ui-aria-label="Гучність музики"><span id="audioVolumeValue">50%</span></label><form id="audioTrackForm" class="audio-add-form"><input id="audioTrackUrl" type="url" placeholder="Посилання YouTube або Spotify" data-ui-placeholder="Посилання YouTube або Spotify" required><input id="audioTrackName" type="text" maxlength="60" placeholder="Назва (необов’язково)" data-ui-placeholder="Назва (необов’язково)"><button class="btn" type="submit"><span data-ui-text="Додати">Додати</span></button></form><button class="btn" type="button" id="audioListenHere" hidden></button><div id="audioTrackList" class="audio-track-list"></div></div></details></aside>
       <section class="room-chat"><div class="chatbox"><div class="chat-head"><h3><span data-ui-text="Спільний чат">Спільний чат</span></h3><span class="pill"><span data-ui-text="Усі учасники">Усі учасники</span></span><button type="button" class="btn chat-toggle" data-chat-toggle="public" aria-expanded="true" aria-controls="publicLog publicComposer">⌄</button></div><div id="publicLog" class="chat-log"><div class="message system">Кімнату відкрито. Матеріали з’являються тут для всіх.</div><div class="message"><strong>Віталій</strong><span class="time">20:06</span><br>Пором прибуває до острова за годину до сутінків.</div><div class="message diceroll"><strong>Кидок · Віталій</strong><br>Спостережливість: <b>42</b> проти 55 — успіх.</div></div><form class="chat-compose" data-chat="public" id="publicComposer"><input placeholder="Написати повідомлення…" data-ui-placeholder="Написати повідомлення…" aria-label="Повідомлення у спільний чат" data-ui-aria-label="Повідомлення у спільний чат"><button class="btn" type="submit"><span data-ui-text="Надіслати">Надіслати</span></button></form></div><div class="chatbox private"><div class="chat-head"><h3><span data-ui-text="Особистий чат">Особистий чат</span></h3><label class="chat-target"><span data-ui-text="Кому:">Кому:</span> <select id="privateRecipient" aria-label="Одержувач особистого чату" data-ui-aria-label="Одержувач особистого чату"></select></label><button type="button" class="btn chat-toggle" data-chat-toggle="private" aria-expanded="true" aria-controls="privateLog privateComposer">⌄</button></div><div id="privateLog" class="chat-log"><div class="message system"><span data-ui-text="Вибери учасника, якому хочеш написати.">Вибери учасника, якому хочеш написати.</span></div></div><form class="chat-compose" data-chat="private" id="privateComposer"><input placeholder="Приватне повідомлення…" data-ui-placeholder="Приватне повідомлення…" aria-label="Приватне повідомлення" data-ui-aria-label="Приватне повідомлення"><button class="btn" type="submit"><span data-ui-text="Надіслати">Надіслати</span></button></form></div></section>
     </div>
   </section>
@@ -391,9 +391,9 @@ body:has(#roomView.active){overflow:hidden}
 window.__cthEntryReady=false;
 document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__cthEntryReady){e.preventDefault();const box=document.querySelector('#entryError');if(box){box.textContent='Модуль входу ще не завантажився. Онови сторінку; якщо повідомлення повториться, надішли цей текст.';box.hidden=false}}},true);
 </script>
-<script src="/migration-client.js?v=100"></script>
+<script src="/migration-client.js?v=113"></script>
 <script src="/portal-rules.js?v=52"></script>
-<script src="/portal-localization.js?v=108"></script>
+<script src="/portal-localization.js?v=113"></script>
 <script src="/room-extras.js?v=110"></script>
 <script src="/material-image-viewer.js?v=110"></script>
 <script src="/material-library.js?v=109"></script>
@@ -1442,9 +1442,10 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     state.audioTracks=readJSON('cth-audio-tracks:'+gameId,[]);state.audioIndex=-1;renderAudioTrackList();
 
     const signal=AbortSignal.timeout(12000);
-    const [board,roster]=await Promise.all([
+    const [board,roster,musicPolicy]=await Promise.all([
       supabase.rpc('get_room_state',{target_game:gameId}).abortSignal(signal),
-      supabase.from('game_members').select('user_id,display_name,role').eq('game_id',gameId).abortSignal(signal)
+      supabase.from('game_members').select('user_id,display_name,role').eq('game_id',gameId).abortSignal(signal),
+      supabase.rpc('get_room_music_policy',{target_game:gameId}).abortSignal(signal)
     ]);
     if(!current())return;
     if(roster.error)throw roster.error;
@@ -1453,6 +1454,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(board.error)throw board.error;
     const members=roster.data,scenes=board.data;
     state.role=member.role;
+    applyRoomMusicPolicy(gameId,musicPolicy.data);
     safeStore('cth-room-self-names:'+gameId,JSON.stringify(Object.fromEntries(members.map(m=>[m.user_id,true]))));
     state.members=members;state.name=member.display_name;
     state.scenes=sharedBoard(scenes);
@@ -1533,6 +1535,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
           }
         }
       })
+      .on('music-policy',{},allowed=>applyRoomMusicPolicy(gameId,allowed))
       .on('broadcast',{event:'audio-state'},({payload})=>{if(state.gameId===gameId)void receiveRoomAudio(payload,gameId)})
       .on('presence',{event:'sync'},()=>renderPresence())
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'game_events',filter:'game_id=eq.'+gameId},async payload=>{if(state.gameId!==gameId)return;if(payload.new?.event_type==='character-sheet-assigned'&&state.role==='player'){const {data}=await supabase.from('game_character_sheets').select('id').eq('game_id',gameId).eq('assigned_user_id',state.userId).maybeSingle();if(data)toast('Ведучий призначив тобі персонажа. Відкрий «Лист персонажа».')}else if(payload.new?.event_type==='scenes-updated'){if(state.role==='player')schedulePlayerBoardRefresh(gameId)}else if(payload.new?.event_type==='materials-updated'){await updateRoomClues(gameId).catch(()=>{})}else if(['messages-cleared','rolls-cleared'].includes(payload.new?.event_type)){if(payload.new.event_type==='messages-cleared'){resetDirectHistory();state.messages=[];displayedPublicRolls.clear();$('#publicLog').innerHTML='';$('#privateLog').innerHTML=''}else{state.rolls=[];displayedPublicRolls.clear();$$('#publicLog .message.diceroll').forEach(row=>row.remove());renderRollHistory()}}else if(['member-joined','member-updated','member-removed','cover-updated'].includes(payload.new?.event_type)){const {data}=await supabase.from('game_members').select('user_id,display_name,role').eq('game_id',gameId);if(data&&state.gameId===gameId){if(data.some(member=>member.user_id===state.userId))applyMemberNames(data,gameId);else void refreshRoomFromDatabase()}if(payload.new?.event_type==='cover-updated'){const {data:game}=await supabase.from('games').select('id,cover_data').eq('id',gameId).maybeSingle();const current=state.games.find(g=>g.id===gameId);if(current&&game)current.cover_data=game.cover_data||'';updateName()}}})
@@ -1838,18 +1841,23 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     let changed=false;
     const blank=value=>value==null||String(value).trim()==='';
     const auto={...saved.sheetAutoValues};
-    const power=sheetPercentage(saved.POW);
-    // Starting sanity always comes from POW. Current sanity follows only until edited.
-    if(power!==null){
-      const next=String(power);if(String(saved.StartingSanity??'')!==next){saved.StartingSanity=next;changed=true;}write('StartingSanity',next);
+    const startingSanity=sheetPercentage(saved.StartingSanity);
+    const currentIsAutomatic=blank(saved.CurrentSanity)||(
+      Object.hasOwn(auto,'CurrentSanity')&&String(saved.CurrentSanity)===String(auto.CurrentSanity));
+    if(currentIsAutomatic){
+      const next=startingSanity===null?'':String(startingSanity);
+      if(String(saved.CurrentSanity??'')!==next){saved.CurrentSanity=next;changed=true;}
+      if(next)auto.CurrentSanity=next;
+      else delete auto.CurrentSanity;
+      write('CurrentSanity',next);
     }
-    for(const [key,value] of [['CurrentSanity',power],['Skill_54',sheetSkillValue('Skill_54',name=>name==='Skill_54'?'':saved[name])]]){
-      if(value===null)continue;
-      if(blank(saved[key])||Object.hasOwn(auto,key)&&String(saved[key])===String(auto[key])){
-        const next=String(value);if(String(saved[key]??'')!==next){saved[key]=next;changed=true;}auto[key]=next;write(key,next);
-      }
+    const dodge=sheetSkillValue('Skill_54',name=>name==='Skill_54'?'':saved[name]);
+    if(dodge!==null&&(blank(saved.Skill_54)||String(saved.Skill_54)===String(auto.Skill_54))){
+      const next=String(dodge);
+      if(String(saved.Skill_54??'')!==next){saved.Skill_54=next;changed=true;}
+      auto.Skill_54=next;
+      write('Skill_54',next);
     }
-    delete auto.StartingSanity;
     saved.sheetAutoValues=auto;
     return changed;
   }
@@ -1898,7 +1906,10 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   }
 
   function sheetRollButtons(fields){
-    return fields.filter(f=>f.page===1&&locale.term(f.name,'uk')&&!sheetSkill(f.name)).map(f=>{
+    const attacks=fields.filter(f=>/^Weapon_Regular[0-3]$/.test(f.name)).map(f=>
+      `<button class="sheet-roll-hit sheet-attack-roll" type="button" data-sheet-roll="${f.name}" style="left:70.5%;top:${f.y}%;width:2.35%;height:${f.h}%;">⚄</button>`
+    ).join('');
+    return attacks+fields.filter(f=>f.page===1&&locale.term(f.name,'uk')&&!sheetSkill(f.name)).map(f=>{
       const label=locale.term(f.name,'uk');
       const special=f.name==='CurrentLuck'||f.name==='CurrentSanity';
       const left=special?47.2:f.x-5.1;
@@ -1925,8 +1936,12 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       input.dispatchEvent(new Event('input',{bubbles:true}));
     };
     const skill=sheetSkill(key);
-    const name=sheetRollLabel(button,raw);
-    let target=skill?sheetSkillValue(key,raw):read(key);
+    const attack=/^Weapon_Regular([0-3])$/.exec(key);
+    const weaponField=attack&&['Weapon_Name0','Текстовое поле 18','Текстовое поле 19','Текстовое поле 20'][Number(attack[1])];
+    const weapon=weaponField?raw(weaponField)?.trim():'';
+    const brawl=attack?.[1]==='0'&&(!weapon||weapon===locale.text('brawl',activeSheetLanguage()));
+    const name=attack?(weapon||locale.text(brawl?'brawl':'weapon',activeSheetLanguage())):sheetRollLabel(button,raw);
+    let target=brawl&&read(key)===null?sheetSkillValue('Skill_3',raw):skill?sheetSkillValue(key,raw):read(key);
     if(!String(raw(key)??'').trim()){
       if(key==='CurrentLuck'){
         target=read('StartingLuck');
@@ -1937,28 +1952,29 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
         write('CurrentLuck',target);
       }
       if(key==='CurrentSanity'){
-        target=read('StartingSanity')??read('POW');
-        if(target!==null){write('StartingSanity',target);write('CurrentSanity',target)}
+        target=read('StartingSanity');
       }
     }
     const status=$('#sheetRollStatus');
-    if(target===null){status.textContent='Впиши числове значення характеристики або вміння.';return}
+    const lang=activeSheetLanguage();
+    if(target===null){status.textContent=uiText(attack?'Впиши відсоток атаки в рядку зброї.':'Впиши числове значення характеристики або вміння.',lang);return}
     if(status.dataset.rolling)return;
     status.dataset.rolling='true';
-    status.textContent='Кидаю…';
+    status.textContent=uiText('Кидаю…',lang);
     try{
       const result=rollDie(100);
       const roll=makeCheckRoll(name,result,target,'all');
-      const text=locale.formatRoll(roll,activeSheetLanguage());
+      if(attack)roll.check={attack:true,...(brawl?{termId:'Skill_3'}:weapon?{literal:weapon}:{}),target,outcomeId:roll.check.outcomeId};
+      const text=locale.formatRoll(roll,lang);
       const saving=flushOpenSheet?.();
       if(!await performRoll(roll,true))return;
       const saved=await saving;
-      status.textContent=saved===false?'Кидок у чаті. Зміни листа у чернетці.':text;
+      status.textContent=saved===false?uiText('Кидок у чаті. Зміни листа у чернетці.',lang):text;
       if(saved!==false&&sheetToolbar?.isConnected&&modal.open&&state.role==='player'){
         modal.close();
         $('#publicLog').scrollIntoView({block:'nearest'});
       }
-    }catch(error){status.textContent='Не вдалося зберегти кидок: '+error.message}
+    }catch(error){status.textContent=uiText('Не вдалося зберегти кидок',lang)+': '+error.message}
     finally{delete status.dataset.rolling}
   }
 
@@ -2119,7 +2135,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const migrate={Investigators_Name:'char_name',Birthplace:'birthplace',Pronouns:'gender',Residence:'residence',Occupation:'occupation',Age:'age',STR:'stat_str',SIZ:'stat_siz',CON:'stat_con',POW:'stat_pow',DEX:'stat_dex',APP:'stat_app',INT:'stat_int',EDU:'stat_edu',CurrentHP:'hp_now',CurrentMagic:'mp_now',CurrentLuck:'luck_now'};
     for(const [target,source] of Object.entries(migrate))if(saved[target]==null&&old[source]!=null)saved[target]=old[source];
     let fields;
-    try{fields=(await fetch('/investigator-sheet-fields.json?v=112').then(r=>{if(!r.ok)throw Error('fields');return r.json()})).fields}catch{if(isCurrent())toast('Не вдалося завантажити поля листа. Спробуй ще раз.');return}
+    try{fields=(await fetch('/investigator-sheet-fields.json?v=113').then(r=>{if(!r.ok)throw Error('fields');return r.json()})).fields}catch{if(isCurrent())toast('Не вдалося завантажити поля листа. Спробуй ще раз.');return}
     if(!isCurrent())return;
     fields.push(...combatPrintedFields);
     state.sheetOwnerId=sheetOwnerId;
@@ -2154,7 +2170,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       if(wrap||f.multiline)return `<textarea class="sheet-pdf-field sheet-pdf-text${wrap?' sheet-wrapping-field':''}" ${attrs} rows="${wrap?2:ruledRows||Math.max(2,Math.round(f.h*.9))}">${val}</textarea>`;
       return `<input class="sheet-pdf-field sheet-pdf-text${f.placeholder?' sheet-combat-printed':''}" ${attrs} type="text" value="${val}" ${combatSkillSources[f.name]?'inputmode="numeric"':''}>`;
     }).join('')}${page===1?`<span class="sheet-skill-base">(${sheetSkill('Skill_11')[1]}%)</span>`+sheetRollButtons(fields):''}</div></section>`).join('');
-    openModal((isOwnSheet?'Лист дослідника · '+(sheetMemberName||state.name):'Лист · '+(sheetMemberName||'Підготовлений персонаж'))+' · 1920-ті',`<div class="sheet-pdf-toolbar"><div class="sheet-pdf-actions"><select id="sheetLanguage" aria-label="Мова листа"><option value="uk">УКР</option><option value="ru">РУС</option><option value="en">ENG</option></select><button class="btn" type="button" data-sheet-zoom="-1" aria-label="Зменшити лист">−</button><button class="btn" type="button" data-sheet-zoom="1" aria-label="Збільшити лист">+</button>${canUseRoomNotes()?'<button class="btn" type="button" data-action="notes">Нотатки · '+state.notes.length+'</button>':''}<button class="btn" type="button" id="sheetBackstory">Передісторія</button><button class="btn" type="button" id="sheetSettingsToggle" aria-expanded="false">Налаштування</button><a class="btn" href="/character-sheet-original.pdf" target="_blank" rel="noopener">Відкрити PDF</a></div><div class="sheet-status-row"><span id="sheetSaveStatus" class="sheet-save-status"></span><span id="sheetRollStatus" class="sheet-save-status" role="status"></span></div></div><div class="sheet-pdf-scroll"><div class="sheet-pdf-pages">${pages}</div></div>`,null);
+    openModal((isOwnSheet?'Лист дослідника · '+(sheetMemberName||state.name):'Лист · '+(sheetMemberName||'Підготовлений персонаж')),`<div class="sheet-pdf-toolbar" data-sheet-localized><div class="sheet-pdf-actions"><select id="sheetLanguage" aria-label="Мова листа"><option value="uk">УКР</option><option value="ru">РУС</option><option value="en">ENG</option></select><button class="btn" type="button" data-sheet-zoom="-1" aria-label="Зменшити лист">−</button><button class="btn" type="button" data-sheet-zoom="1" aria-label="Збільшити лист">+</button>${canUseRoomNotes()?'<button class="btn" type="button" data-action="notes">Нотатки · '+state.notes.length+'</button>':''}<button class="btn" type="button" id="sheetBackstory">Передісторія</button><button class="btn" type="button" id="sheetSettingsToggle" aria-expanded="false">Налаштування</button><a class="btn" href="/character-sheet-original.pdf" target="_blank" rel="noopener">Відкрити PDF</a></div><div class="sheet-status-row"><span id="sheetSaveStatus" class="sheet-save-status"></span><span id="sheetRollStatus" class="sheet-save-status" role="status"></span></div></div><div class="sheet-pdf-scroll"><div class="sheet-pdf-pages">${pages}</div></div>`,null);
     modal.classList.add('sheet-modal');
     const body=$('#modalBody'), pageWrap=$('.sheet-pdf-pages');
     const layout=window.createLocalizedSheet(pageWrap);
@@ -2176,7 +2192,20 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       select.setAttribute('aria-label',locale.text(labelKey,lang));
       layout.render(lang);
       modal.lang=lang;
-      for(const field of wrappingFields)field.setAttribute('aria-label',locale.text(field.dataset.sheetKey,lang));
+      for(const [selector,key] of [['[data-sheet-zoom="-1"]','Зменшити лист'],['[data-sheet-zoom="1"]','Збільшити лист']]){
+        body.querySelector(selector).setAttribute('aria-label',uiText(key,lang));
+      }
+      for(const field of body.querySelectorAll('.sheet-pdf-field [data-sheet-key],.sheet-pdf-field[data-sheet-key]')){
+        if(field.type==='file')continue;
+        const key=field.dataset.sheetKey;
+        const base=key.replace(/_(half|fifth)$/,'');
+        const label=locale.term(base,lang)??locale.text(base,lang);
+        const level=key.endsWith('_half')?'hard':key.endsWith('_fifth')?'extreme':'';
+        if(label===base&&/^(Текстовое поле|Флажок) /.test(base))continue;
+        const description=label+(level?' · '+locale.text(level,lang):'');
+        field.setAttribute('aria-label',description);
+        (field.type==='checkbox'?field.closest('label'):field).title=description;
+      }
       const languageIndex=['uk','ru','en'].indexOf(lang);
       for(const f of fields){
         const combatLabel=f.combatLabel||combatCalculatedLabels[f.name];
@@ -2190,6 +2219,12 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       $('#modalTitle').textContent=locale.text('heading',lang)+(member?' · '+member:'');
       modal.querySelector('.modal-head [data-action=close-modal]').setAttribute('aria-label',uiText('Закрити',lang));
       for(const button of body.querySelectorAll('[data-sheet-roll]')){
+        if(button.matches('.sheet-attack-roll')){
+          const row=Number(button.dataset.sheetRoll.slice(-1));
+          button.title=locale.text('attack',lang)+' · '+(row+1);
+          button.setAttribute('aria-label',button.title);
+          continue;
+        }
         const label=locale.term(button.dataset.sheetRoll,lang);
         button.dataset.sheetLabel=label;
         button.querySelector('[data-printed-term]').textContent=label;
@@ -2282,9 +2317,9 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       body.syncPortrait?.();recalculate(false);
       if(isOwnSheet)safeStore(sheetKey,JSON.stringify(saved));
     }
-    function calculate(f){const c=f.calc;if(!c)return null;const read=k=>saved[k]==null||saved[k]===''?null:Number(String(saved[k]).replace(',','.'));if(c.op==='half'||c.op==='fifth'){const n=sheetSkill(c.source)?sheetPercentage(saved[c.source]):read(c.source);return n==null?'':String(Math.floor(n/(c.op==='half'?2:5)))}if(c.op==='copy')return saved[c.source]??'';if(c.op==='maxSanity'){const n=read('Skill_22');return n==null?'':String(99-n)}if(c.op==='insaneSanity'){const n=read('StartingSanity');return n==null?'':String(Math.floor(n/5))}if(c.op==='move'){const dex=read('DEX'),str=read('STR'),siz=read('SIZ');if(dex==null||str==null||siz==null)return '';const age=read('Age')||0,mod=age>=80?5:age>=70?4:age>=60?3:age>=50?2:age>=40?1:0;return String((dex<siz&&str<siz?7:dex>siz&&str>siz?9:8)-mod)}if(c.op==='build'||c.op==='damageBonus'){const a=read('STR'),b=read('SIZ');if(a==null||b==null)return ' ';const total=a+b;const step=total<=0?'':total<=64?-2:total<=84?-1:total<=124?0:total<=164?1:total<=204?2:Math.min(17,3+Math.floor((total-205)/80));if(c.op==='build')return step===''?' ':String(step);if(step==='')return ' ';if(step<0)return String(step);if(step===0)return '0';if(step===1)return '+1К4';return `+${step-1}К6`}return null}
+    function calculate(f){const c=f.calc;if(!c)return null;const read=k=>saved[k]==null||saved[k]===''?null:Number(String(saved[k]).replace(',','.'));if(c.op==='half'||c.op==='fifth'){const n=sheetSkill(c.source)||/^Weapon_Regular/.test(c.source)?sheetPercentage(saved[c.source]):read(c.source);return n==null?'':String(Math.floor(n/(c.op==='half'?2:5)))}if(c.op==='copy')return saved[c.source]??'';if(c.op==='maxSanity'){const mythos=sheetPercentage(saved.Skill_22)??0;return String(99-mythos)}if(c.op==='insaneSanity'){const n=sheetPercentage(saved.StartingSanity);return n===null?'':String(Math.floor(n/5))}if(c.op==='move'){const dex=read('DEX'),str=read('STR'),siz=read('SIZ');if(dex==null||str==null||siz==null)return '';const age=read('Age')||0,mod=age>=80?5:age>=70?4:age>=60?3:age>=50?2:age>=40?1:0;return String((dex<siz&&str<siz?7:dex>siz&&str>siz?9:8)-mod)}if(c.op==='build'||c.op==='damageBonus'){const a=read('STR'),b=read('SIZ');if(a==null||b==null)return ' ';const total=a+b;const step=total<=0?'':total<=64?-2:total<=84?-1:total<=124?0:total<=164?1:total<=204?2:Math.min(17,3+Math.floor((total-205)/80));if(c.op==='build')return step===''?' ':String(step);if(step==='')return ' ';if(step<0)return String(step);if(step===0)return '0';if(step===1)return '+1К4';return `+${step-1}К6`}return null}
     function recalculate(save=true){
-      const write=(key,value)=>{const el=body.querySelector(`[data-sheet-key="${CSS.escape(key)}"]`);if(el)el.value=value;};
+      const write=(key,value)=>{const el=body.querySelector(`[data-sheet-key="${CSS.escape(key)}"]`);if(el&&el.value!==value)el.value=value;};
       let changed=initializeSheetValues(saved,write);
       for(const f of fields){
         if(!f.calc)continue;
@@ -2310,12 +2345,11 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
           el.setAttribute('aria-label',description);
         }
       }
-      changed=initializeSheetValues(saved,write)||changed;
       if(changed&&save)persist();
     }
     window.applyInvestigatorSheetData=applySheetData;
     const portrait=body.querySelector('[data-sheet-portrait]');
-    const settings=document.createElement('section');settings.className='sheet-settings';settings.hidden=true;
+    const settings=document.createElement('section');settings.className='sheet-settings';settings.dataset.sheetLocalized='';settings.hidden=true;
     settings.innerHTML='<div><label><span data-sheet-ui="Ім’я гравця в кімнаті">Ім’я гравця в кімнаті</span><input type="text" data-settings-name maxlength="24"></label></div><div class="portrait-editor"><div class="portrait-editor-preview"><img alt="Попередній перегляд портрета"></div><div class="portrait-controls"><strong><span data-sheet-ui="Портрет персонажа">Портрет персонажа</span></strong><label><span data-sheet-ui="Замінити фото">Замінити фото</span><input type="file" accept="image/*" data-portrait-upload></label><label><span data-sheet-ui="Масштаб">Масштаб</span><input type="range" min="1" max="3" step=".05" data-portrait-setting="PortraitZoom"></label><label><span data-sheet-ui="По горизонталі">По горизонталі</span><input type="range" min="-50" max="50" step="1" data-portrait-setting="PortraitX"></label><label><span data-sheet-ui="По вертикалі">По вертикалі</span><input type="range" min="-50" max="50" step="1" data-portrait-setting="PortraitY"></label><button type="button" class="btn" data-portrait-reset><span data-sheet-ui="По центру">По центру</span></button></div></div>';
     body.querySelector('.sheet-pdf-scroll').before(settings);
     const nameInput=settings.querySelector('[data-settings-name]');
@@ -2588,6 +2622,9 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
         </div>
       </div>
       <div class="divider"></div>
+      <label for="playerMusicAllowed"><input type="checkbox" id="playerMusicAllowed" ${state.roomMusicPolicy?.allowed===true?'checked':''}> ${uiText('Дозволити гравцям додавати й керувати музикою')}</label>
+      <span id="playerMusicSaveStatus" class="small muted" role="status"></span>
+      <div class="divider"></div>
       <div class="eyebrow">${uiText("Гравці")} · ${players.length}</div>
       <div class="game-list" id="roomSettingsPlayers">${rows||`<p class="muted">${uiText("Поки немає гравців.")}</p>`}</div>
       <div class="divider"></div>
@@ -2596,6 +2633,24 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
         <button class="btn danger" data-action="clear-room-rolls">${uiText("Очистити історію кубиків")}</button>
       </div>`,
       `<button class="btn" data-action="settings">${uiText("Налаштування сайту")}</button><button class="btn" data-action="close-modal">${uiText("Готово")}</button>`);
+    const musicToggle=$('#playerMusicAllowed');
+    const musicStatus=$('#playerMusicSaveStatus');
+    musicToggle.onchange=async()=>{
+      musicToggle.disabled=true;
+      musicStatus.textContent=uiText('Зберігаю…');
+      const {data,error}=await supabase.rpc('set_room_music_policy',{
+        target_game:gameId,player_music_allowed:musicToggle.checked
+      }).abortSignal(AbortSignal.timeout(12000));
+      if(!error){
+        // Recheck on the next poll in case another tab changed the setting.
+        if(state.gameId===gameId&&state.roomSub)delete state.roomSub.playerMusicAllowed;
+        applyRoomMusicPolicy(gameId,data);
+      }
+      if(!musicToggle.isConnected||state.gameId!==gameId)return;
+      musicToggle.checked=state.roomMusicPolicy?.allowed===true;
+      musicToggle.disabled=false;
+      musicStatus.textContent=uiText(error?'Не вдалося зберегти':'Збережено в грі');
+    };
     if(players.length)void loadRoomSettingsNames(gameId,$('#roomSettingsPlayers'));
   }
   async function loadRoomSettingsNames(gameId,list){
@@ -2637,12 +2692,28 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   }
   const audioTimeline=window.createAudioTimeline({state,$,send:(...args)=>sendRoomAudio(...args),status:text=>setAudioStatus(text),loadTrack:(...args)=>playTrackLocally(...args)});
   function saveAudioTracks(){safeStore('cth-audio-tracks:'+state.gameId,JSON.stringify(state.audioTracks))}
-  function renderAudioTrackList(){const box=$('#audioTrackList');if(!box)return;box.innerHTML=state.audioTracks.length?state.audioTracks.map((track,i)=>'<div class="audio-track-row '+(i===state.audioIndex?'active':'')+'"><span title="'+esc(track.label)+'">'+esc(track.label)+'</span><button type="button" class="play" data-action="audio-play-track" data-audio-index="'+i+'" aria-label="Відтворити трек" title="Відтворити цей трек">▶</button><button type="button" class="remove" data-action="audio-remove-track" data-audio-index="'+i+'" title="Видалити трек">×</button></div>').join(''):'<p class="audio-note">'+uiText('Список порожній. Додай посилання на YouTube або Spotify.')+'</p>'}
+  function canControlRoomMusic(){
+    return state.role==='keeper'||(state.role==='player'&&
+      state.roomMusicPolicy?.gameId===state.gameId&&state.roomMusicPolicy?.allowed===true);
+  }
+  function applyRoomMusicPolicy(gameId,allowed){
+    if(state.gameId!==gameId)return;
+    state.roomMusicPolicy={gameId,allowed};
+    const restricted=!canControlRoomMusic();
+    for(const selector of ['#audioTrackForm','.audio-controls','.audio-timeline']){
+      $(selector).hidden=restricted;
+    }
+    $('#playerMusicNotice').hidden=!restricted;
+    const toggle=$('#playerMusicAllowed');
+    if(toggle&&!toggle.disabled)toggle.checked=allowed===true;
+    renderAudioTrackList();
+  }
+  function renderAudioTrackList(){const box=$('#audioTrackList');if(!box)return;if(!canControlRoomMusic()){box.replaceChildren();return;}box.innerHTML=state.audioTracks.length?state.audioTracks.map((track,i)=>'<div class="audio-track-row '+(i===state.audioIndex?'active':'')+'"><span title="'+esc(track.label)+'">'+esc(track.label)+'</span><button type="button" class="play" data-action="audio-play-track" data-audio-index="'+i+'" aria-label="Відтворити трек" title="Відтворити цей трек">▶</button><button type="button" class="remove" data-action="audio-remove-track" data-audio-index="'+i+'" title="Видалити трек">×</button></div>').join(''):'<p class="audio-note">'+uiText('Список порожній. Додай посилання на YouTube або Spotify.')+'</p>'}
   function setAudioStatus(text){const el=$('#audioStatus');if(el){delete el.dataset.uiText;el.textContent=text}}
   function loadYouTubeApi(){if(window.YT?.Player)return Promise.resolve(window.YT);if(state.audioApiPromise)return state.audioApiPromise;state.audioApiPromise=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('YouTube плеєр не завантажився. Перевір підключення.')),15000);const previous=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{clearTimeout(timer);if(typeof previous==='function')previous();resolve(window.YT)};let script=document.querySelector('script[data-youtube-iframe-api]');if(!script){script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';script.async=true;script.dataset.youtubeIframeApi='true';script.onerror=()=>{clearTimeout(timer);reject(new Error('Не вдалося завантажити YouTube плеєр.'))};document.head.append(script)}});return state.audioApiPromise}
   function applyAudioVolume(){const value=Math.max(0,Math.min(100,Number($('#audioVolume')?.value??state.audioVolume)));state.audioVolume=value;safeStore('cth-audio-volume',String(value));if($('#audioVolumeValue'))$('#audioVolumeValue').textContent=value+'%';if(state.audioPlayer){if(value===0)state.audioPlayer.mute();else{state.audioPlayer.unMute();state.audioPlayer.setVolume(value)}}}
   function sendRoomAudio(action,track,recipient){
-    if(!state.roomSub||!['keeper','player'].includes(state.role))return;
+    if(!state.roomSub||!canControlRoomMusic())return;
     const sentAt=Date.now(),command_id=crypto.randomUUID();if(!recipient)state.audioLastCommand=command_id;
     if(!recipient&&['play','pause','seek','stop','remove'].includes(action)){
       // The server stamps the command; local wall clocks may differ.
@@ -2709,7 +2780,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   }
   function playTrackLocally(track,startAt=0,share=false,playing=true){if(!track)return;audioTimeline.resetPosition();state.audioPosition=startAt;state.audioRequest=(state.audioRequest||0)+1;state.audioPlaying=playing;state.audioSharedTrack={...track,position:startAt};state.audioSharedTrack.startedAt=Date.now()-startAt*1000;showAudioRetry(false);$('#audioToggle').textContent=(playing?'⏸ ':'▶ ')+uiText(playing?'Пауза':'Відтворити');if(track.kind==='spotify')renderSpotifyTrack(state.audioSharedTrack);else loadYTTrack(state.audioSharedTrack);if(share)sendRoomAudio('play',state.audioSharedTrack)}
   function playCurrentAudio(){const track=state.audioTracks[state.audioIndex];if(!track)return;playTrackLocally(track,0,true);renderAudioTrackList()}
-  function playAudioAt(index){if(!state.audioTracks.length){setAudioStatus('Спочатку додай посилання на YouTube або Spotify.');return}state.audioPosition=0;state.audioIndex=(index+state.audioTracks.length)%state.audioTracks.length;playCurrentAudio()}
+  function playAudioAt(index){if(!canControlRoomMusic())return;if(!state.audioTracks.length){setAudioStatus('Спочатку додай посилання на YouTube або Spotify.');return}state.audioPosition=0;state.audioIndex=(index+state.audioTracks.length)%state.audioTracks.length;playCurrentAudio()}
   function nextAudioTrack(step){if(!state.audioTracks.length)return;playAudioAt((state.audioIndex+step+state.audioTracks.length)%state.audioTracks.length)}
   function pauseRoomAudio(share=true){
     state.audioRequest=(state.audioRequest||0)+1;
@@ -2769,13 +2840,15 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     }
   };
   function toggleAudio(){
+    if(!canControlRoomMusic())return;
     if(state.audioPlaying){pauseRoomAudio();return;}
     const track=state.audioSharedTrack||state.audioTracks[Math.max(0,state.audioIndex)];
     if(!track){setAudioStatus('Вибери трек зі списку.');return;}
     playTrackLocally({...track,position:state.audioPosition||0},state.audioPosition||0,true);
   }
-  function addAudioTrack(event){event.preventDefault();const parsed=parseYouTubeTrack($('#audioTrackUrl').value,$('#audioTrackName').value);if(!parsed){toast('Встав посилання на YouTube, YouTube Music або Spotify.');return}state.audioTracks.push(parsed);sendRoomAudio('add',parsed);saveAudioTracks();renderAudioTrackList();$('#audioTrackUrl').value='';$('#audioTrackName').value='';setAudioStatus('Додано: '+parsed.label)}
+  function addAudioTrack(event){event.preventDefault();if(!canControlRoomMusic())return;const parsed=parseYouTubeTrack($('#audioTrackUrl').value,$('#audioTrackName').value);if(!parsed){toast('Встав посилання на YouTube, YouTube Music або Spotify.');return}state.audioTracks.push(parsed);sendRoomAudio('add',parsed);saveAudioTracks();renderAudioTrackList();$('#audioTrackUrl').value='';$('#audioTrackName').value='';setAudioStatus(uiText('Додано')+': '+parsed.label)}
   function removeAudioTrack(index){
+    if(!canControlRoomMusic())return;
     const track=state.audioTracks[index];if(!track)return;
     const current=state.audioSharedTrack?.id===track.id&&state.audioSharedTrack?.kind===track.kind;
     if(current){pauseRoomAudio();state.audioSharedTrack=null;state.audioPosition=0;}

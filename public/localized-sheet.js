@@ -33,7 +33,7 @@ window.createLocalizedSheet = paper => {
           const [x, y, width, height] = placement;
           const length = vertical ? height*810.709/620.787 : width;
           const style=weight==='heading'?'bold':weight;
-          metrics.font = (style === 'regular' ? '' : style+' ')+'100px Georgia, serif';
+          metrics.font = (style === 'regular' ? '' : style+' ')+'100px Georgia, "Times New Roman", serif';
           const ratio = Math.min(1, length/(metrics.measureText(label).width*size/100));
           const fontSize=size*ratio;
           text.style.fontSize=fontSize+'cqw';

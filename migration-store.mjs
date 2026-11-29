@@ -37,6 +37,9 @@ async function raw(ctx,table,game) {
   const {results}=await ctx.db.prepare(q).bind(...(game===undefined?[table]:[table,game])).all();
   return results.map(r=>({...JSON.parse(r.data),seq:r.seq}));
 }
+async function roomPlayerMusicAllowed(ctx,game) {
+  return (await raw(ctx,'room_music_policy',game))[0]?.player_music_allowed!==false;
+}
 async function put(ctx,table,row,id=row.id||crypto.randomUUID()) {
   const data={...row,id};delete data.seq;
   await ctx.db.prepare('INSERT INTO migration_records(table_name,record_id,game_id,owner_id,data) VALUES(?,?,?,?,?) ON CONFLICT(table_name,record_id) DO UPDATE SET game_id=excluded.game_id,owner_id=excluded.owner_id,data=excluded.data')
@@ -178,6 +181,13 @@ async function rpc(ctx,name,a,request,env){
     await put(ctx,'game_character_sheets',{...sheet,assigned_user_id:a.target_user||null});await event(ctx,sheet.game_id,'character-sheet-assigned');return null;
   }
   const game=a.target_game;const m=access(ctx,game);
+  if(name==='get_room_music_policy')return roomPlayerMusicAllowed(ctx,game);
+  if(name==='set_room_music_policy'){
+    access(ctx,game,true);
+    if(typeof a.player_music_allowed!=='boolean')fail('Обери дозвіл для музики.');
+    await put(ctx,'room_music_policy',{game_id:game,player_music_allowed:a.player_music_allowed},game);
+    return a.player_music_allowed;
+  }
   if(name==='get_room_map')return (await raw(ctx,'room_map',game))[0]||null;
   if(name==='set_room_map'){
     access(ctx,game,true);const image=typeof a.image==='string'?a.image:'';const title=String(a.title||'Карта').trim();
@@ -264,13 +274,16 @@ async function fileApi(ctx,request,url) {
   await put(ctx,'files',{game_id:game,type,size:bytes.byteLength,created_at:now()},path);return json({data:{path}});
 }
 async function realtime(ctx,request,input){
-  const game=input.game;access(ctx,game);
+  const game=input.game;const membership=access(ctx,game);
   if(input.action==='send'){
     if(!input.event||typeof input.event!=='string'||JSON.stringify(input.payload).length>900000)fail('Некоректна подія.');
     if(input.event==='scene-marker')access(ctx,game,true);
     if(input.event==='participant-photo'&&input.payload?.user_id!==ctx.user.id)access(ctx,game,true);
     let payload=input.payload;
     if(input.event==='audio-state'){
+      if(membership.role!=='keeper'&&!await roomPlayerMusicAllowed(ctx,game)){
+        fail('Ведучий вимкнув керування музикою для гравців.',403);
+      }
       const current=(await raw(ctx,'room_audio',game))[0]?.payload;
       try{payload=normalizeAudioCommand(input.payload,ctx.user.id,Math.max(Date.now(),(current?.sent_at||0)+1));}catch(error){fail(error.message);}
       if(payload.recipient){const target=await ctx.db.prepare('SELECT user_id FROM game_members WHERE game_id=? AND user_id=?').bind(game,payload.recipient).first();if(!target)fail('Одержувача немає в кімнаті.');}
@@ -282,7 +295,7 @@ async function realtime(ctx,request,input){
   if(input.action==='track'){
     await put(ctx,'presence',{game_id:game,payload:{...input.payload,user_id:ctx.user.id},created_at:now()},game+':'+ctx.user.id);return {status:'ok'};
   }
-  const result={};
+  const result={playerMusicAllowed:await roomPlayerMusicAllowed(ctx,game)};
   for(const table of input.tables||[])if(tables.has(table))result[table]=(await rows(ctx,table)).filter(r=>r.game_id===game);
   result.audioState=(await raw(ctx,'room_audio',game))[0]?.payload||null;
   result.broadcasts=(await raw(ctx,'broadcasts',game)).filter(r=>visible(ctx,'broadcasts',r));

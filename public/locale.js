@@ -40,7 +40,8 @@ window.cthLocale = (() => {
     failure:['Провал','Провал','Failure'],
   };
   const labels = {
-    heading:'Лист дослідника · 1920-ті|Лист сыщика · 1920-е|Investigator sheet · 1920s',
+    heading:'Лист дослідника|Лист сыщика|Investigator sheet',
+    attack:'Кидок на атаку|Бросок атаки|Attack roll', brawl:'Рукопашний|Драка|Brawl',
     identity:'Дослідник|Сыщик|Investigator', stats:'Характеристики|Характеристики|Characteristics',
     condition:'Стан|Состояние|Condition', skills:'Уміння|Навыки|Skills', combat:'Бій|Бой|Combat',
     biography:'Передісторія|Предыстория|Backstory', gear:'Спорядження і майно|Снаряжение и имущество|Gear and possessions',
@@ -107,8 +108,9 @@ window.cthLocale = (() => {
   const outcome = (id,lang) => Object.hasOwn(outcomes,id)?outcomes[id][position(lang)]:'';
   function formatRoll(roll,lang) {
     if(roll?.check){
-      const { termId, literal, target, outcomeId }=roll.check;
-      const name=term(termId,lang) ?? literal ?? text('roll',lang);
+      const { termId, literal, target, outcomeId, attack }=roll.check;
+      const label=term(termId,lang) ?? literal;
+      const name=attack?text('attack',lang)+(label?' · '+label:''):label??text('roll',lang);
       const versus=['проти','против','vs.'][position(lang)];
       return `${name}: ${roll.total} ${versus} ${target}% (${text('regular',lang)} ${target}, ${text('hard',lang)} ${Math.floor(target/2)}, ${text('extreme',lang)} ${Math.floor(target/5)}) — ${outcome(outcomeId,lang)}`;
     }
@@ -1401,6 +1403,75 @@ window.cthLocale = (() => {
   }
   function uiSimple(key,index){const canonical=source(key);return portalLabels[canonical]?.[index]??registeredUI[canonical]?.[index-1]??(index===0&&Object.hasOwn(registeredUI,canonical)?canonical:null);}
   portalLabels['Текст на обкладинці']=['Текст на обкладинці','Текст на обложке','Cover text'];
+  registerUI({
+    "Кнопка + додає вкладки й матеріали. Статус під карткою відкриває доступ гравцям; ⚙ вмикає редагування та перетягування.": ["Кнопка + добавляет вкладки и материалы. Статус под карточкой открывает доступ игрокам, а ⚙ включает редактирование и перетаскивание.", "Use + to add categories and handouts. The status below a card controls player access. Use ⚙ to edit and reorder cards."],
+    "Тут розташовані матеріали, які ведучий відкрив тобі. Обирай категорію та відкривай картки.": ["Здесь находятся материалы, которые ведущий открыл для тебя. Выбирай категорию и открывай карточки.", "Here you can find handouts the Keeper has shared with you. Choose a category to open its cards."],
+    "Листи дослідників": ["Листы сыщиков", "Investigator sheets"],
+    "Створюй підготовлених персонажів і призначай їх гравцям через цей розділ.": ["Создавай готовых персонажей и назначай их игрокам в этом разделе.", "Create prepared characters here and assign them to players."],
+    "Відкрий власний лист. Натискай характеристики та вміння, щоб зробити кидок.": ["Открой свой лист. Нажимай на характеристики и навыки, чтобы сделать бросок.", "Open your character sheet. Select a characteristic or skill to roll."],
+    "Обери кубик і видимість кидка. Приховані кидки залишаються тільки у ведучого.": ["Выбери кубик и видимость броска. Скрытые броски видит только ведущий.", "Choose a die and who can see the roll. Only the Keeper can see hidden rolls."],
+    "Обери кубик і зроби кидок. Результат з’явиться в чаті відповідно до обраної видимості.": ["Выбери кубик и сделай бросок. Результат появится в чате с выбранной видимостью.", "Choose a die and roll it. Your visibility setting determines who can see the result in chat."],
+    "Спільний та особистий чат": ["Общий и личный чат", "Public and private chat"],
+    "Спілкуйся з усією кімнатою або обери одержувача для приватного повідомлення.": ["Общайся со всей комнатой или выбери получателя личного сообщения.", "Message everyone in the room or choose a recipient to send a private message."],
+    "Тут зібрані листи, файли, нотатки та налаштування гри. Кнопка ? повторно запускає екскурсію.": ["Здесь собраны листы, файлы, заметки и настройки игры. Кнопка ? запускает экскурсию заново.", "Find sheets, files, notes and game settings here. Select ? to replay this tour."],
+    "Тут зібрані лист персонажа, матеріали й правила. Кнопка ? повторно запускає екскурсію.": ["Здесь находятся лист персонажа, материалы и правила. Кнопка ? запускает экскурсию заново.", "Find your character sheet, handouts and rules here. Select ? to replay this tour."],
+    "Екскурсія порталом": ["Экскурсия по порталу", "Portal tour"],
+    "Повторити екскурсію": ["Повторить экскурсию", "Replay tour"],
+    "Пропустити": ["Пропустить", "Skip"],
+    "Завершити": ["Завершить", "Finish"],
+    "Далі": ["Далее", "Next"],
+    "Зменшити лист": ["Уменьшить лист", "Zoom out on sheet"],
+    "Збільшити лист": ["Увеличить лист", "Zoom in on sheet"],
+    "Впиши числове значення характеристики або вміння.": ["Введи числовое значение характеристики или навыка.", "Enter a number for the characteristic or skill."],
+    "Впиши відсоток атаки в рядку зброї.": ["Введи процент атаки в строке оружия.", "Enter the attack percentage in the weapon row."],
+    "Кидаю…": ["Бросаю…", "Rolling…"],
+    "Кидок у чаті. Зміни листа у чернетці.": ["Бросок в чате. Изменения листа остались в черновике.", "The roll is in chat. Sheet changes are in a draft."],
+    "Не вдалося зберегти кидок": ["Не удалось сохранить бросок", "Could not save the roll"],
+    "Дозволити гравцям додавати й керувати музикою": ["Разрешить игрокам добавлять музыку и управлять ею", "Allow players to add and control music"],
+    "Музикою керує ведучий.": ["Музыкой управляет ведущий.", "The Keeper controls the music."],
+    "Встав посилання на YouTube, YouTube Music або Spotify.": ["Встав ссылку на YouTube, YouTube Music или Spotify.", "Paste a YouTube, YouTube Music or Spotify link."],
+    "Не вдалося синхронізувати звук. Повтори дію.": ["Не удалось синхронизировать звук. Повтори действие.", "Could not sync audio. Try again."],
+    "Не вдалося синхронізувати звук.": ["Не удалось синхронизировать звук.", "Could not sync audio."],
+    "Відтворити трек": ["Воспроизвести трек", "Play track"],
+    "Відтворити цей трек": ["Воспроизвести этот трек", "Play this track"],
+    "Видалити трек": ["Удалить трек", "Remove track"],
+    "Позиція аудіотреку": ["Позиция аудиотрека", "Track position"],
+    "Вибери трек зі списку.": ["Выбери трек из списка.", "Choose a track from the list."],
+    "Спочатку додай посилання на YouTube або Spotify.": ["Сначала добавь ссылку на YouTube или Spotify.", "Add a YouTube or Spotify link first."],
+    "Трек видалено.": ["Трек удалён.", "Track removed."],
+    "Додано": ["Добавлено", "Added"],
+    "Особистий вхід через Google. Нові користувачі отримують роль гравця.": ["Вход через Google. Новые пользователи получают роль игрока.", "Sign in with Google. New users start as players."],
+    "Увійти через Google": ["Войти через Google", "Sign in with Google"],
+    "Увійти до порталу": ["Войти в портал", "Enter the portal"],
+    "Наступна цитата →": ["Следующая цитата →", "Next quote →"],
+    "Поклик Ктулху — ігровий портал": ["Зов Ктулху — игровой портал", "Call of Cthulhu — Game Portal"],
+    "Поклик Ктулху": ["Зов Ктулху", "Call of Cthulhu"],
+    "Поклик": ["Зов", "Call of"],
+    "Ктулху": ["Ктулху", "Cthulhu"],
+    "Обкладинка пригоди": ["Обложка приключения", "Adventure cover"],
+    "Приховані кидки": ["Скрытые броски", "Hidden rolls"],
+    "Віддалити": ["Отдалить", "Zoom out"],
+    "Наблизити": ["Приблизить", "Zoom in"],
+    "За розміром": ["По размеру", "Fit to view"],
+    "Додати картку на сцену": ["Добавить карточку на сцену", "Add a card to the board"],
+    "Спільна дошка гри": ["Общая доска игры", "Shared game board"],
+    "Додай карту або картки матеріалів": ["Добавь карту или карточки материалов", "Add a map or handout cards"],
+    "Відкрити →": ["Открыть →", "Open →"],
+    "Панель": ["Панель", "Panel"],
+    "Щупальця з безодні": ["Щупальца из бездны", "Tentacles from the depths"],
+    "Древні руни та печатки": ["Древние руны и печати", "Ancient runes and seals"],
+    "Аркхемський туман": ["Аркхемский туман", "Arkham fog"],
+    "Морська безодня Р’льєха": ["Морская бездна Р’льеха", "Depths of R’lyeh"],
+    "▶ Відтворити": ["▶ Воспроизвести", "▶ Play"],
+    "⏸ Пауза": ["⏸ Пауза", "⏸ Pause"],
+    "К4": ["К4", "D4"],
+    "К6": ["К6", "D6"],
+    "К8": ["К8", "D8"],
+    "К10": ["К10", "D10"],
+    "К12": ["К12", "D12"],
+    "К20": ["К20", "D20"],
+    "К100": ["К100", "D100"],
+  });
   const portalText = (key,lang) => portalLabels[key]?.[position(lang)];
   return { text, term, registerSkills, identify, outcome, formatRoll, portalText, registerUI, source, ui };
 })();
