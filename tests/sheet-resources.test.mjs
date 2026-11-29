@@ -18,16 +18,47 @@ function sheet(data={}){
  return {context,read,input,recalc,snapshot:()=>structuredClone(context.saved),editable:key=>{context.f=fields.find(f=>f.name===key);return vm.runInContext("!(f.readonly&&!combatOverrideFields.has(f.name))",context);}};
 }
 test('sanity starts at POW and Dodge starts at half DEX with hard/extreme values and combat copy',()=>{
- const ui=sheet({POW:'50',DEX:'61',CON:'50',SIZ:'55'});assert.equal(ui.read('StartingSanity'),'50');assert.equal(ui.read('CurrentSanity'),'50');assert.equal(ui.read('Skill_54'),'30');assert.equal(ui.read('Skill_54_half'),'15');assert.equal(ui.read('Skill_54_fifth'),'6');assert.equal(ui.read('Dodge_Copy'),'30');assert.equal(ui.read('CurrentHP'),'10');assert.equal(ui.read('CurrentMagic'),'10');
- ui.input('POW','65');ui.input('DEX','75');assert.equal(ui.read('StartingSanity'),'65');assert.equal(ui.read('CurrentSanity'),'50');assert.equal(ui.read('Skill_54'),'37');assert.equal(ui.read('Skill_54_fifth'),'7');
+ const ui=sheet({POW:'50',DEX:'61',CON:'50',SIZ:'55'});assert.equal(ui.read('StartingSanity'),'50');assert.equal(ui.read('CurrentSanity'),'50');assert.equal(ui.read('Skill_54'),'30');assert.equal(ui.read('Skill_54_half'),'15');assert.equal(ui.read('Skill_54_fifth'),'6');assert.equal(ui.read('Dodge_Copy'),'30');assert.equal(ui.read('CurrentHP'),'');assert.equal(ui.read('CurrentMagic'),'');
+ ui.input('POW','65');ui.input('DEX','75');assert.equal(ui.read('StartingSanity'),'65');assert.equal(ui.read('CurrentSanity'),'65');assert.equal(ui.read('Skill_54'),'37');assert.equal(ui.read('Skill_54_fifth'),'7');
  ui.input('Skill_54','60');ui.input('DEX','80');assert.equal(ui.read('Skill_54'),'60');assert.equal(ui.read('Dodge_Copy'),'60');assert.equal(ui.read('Skill_54_half'),'30');
 });
-test('starting and current HP/MP accept manual edits, persist on reopen and clearing a maximum restores calculation',()=>{
+test('starting and current HP/MP accept manual edits, persist on reopen and clearing a resource keeps it blank',()=>{
  const ui=sheet({POW:'50',DEX:'60',CON:'50',SIZ:'55'});for(const key of ['StartingHP','CurrentHP','StartingMagic','CurrentMagic'])assert.equal(ui.editable(key),true);
  ui.input('StartingHP','15');ui.input('StartingMagic','20');ui.input('CurrentHP','4');ui.input('CurrentMagic','0');ui.input('CON','70');ui.input('POW','80');assert.equal(ui.read('StartingHP'),'15');assert.equal(ui.read('StartingMagic'),'20');assert.equal(ui.read('CurrentHP'),'4');assert.equal(ui.read('CurrentMagic'),'0');
- const loaded=sheet(ui.snapshot());assert.equal(loaded.read('StartingHP'),'15');assert.equal(loaded.read('StartingMagic'),'20');assert.equal(loaded.read('CurrentHP'),'4');assert.equal(loaded.read('CurrentMagic'),'0');loaded.input('StartingHP','');loaded.input('StartingMagic','');assert.equal(loaded.read('StartingHP'),'12');assert.equal(loaded.read('StartingMagic'),'16');assert.equal(loaded.read('CurrentHP'),'4');assert.equal(loaded.read('CurrentMagic'),'0');
+ const loaded=sheet(ui.snapshot());assert.equal(loaded.read('StartingHP'),'15');assert.equal(loaded.read('StartingMagic'),'20');assert.equal(loaded.read('CurrentHP'),'4');assert.equal(loaded.read('CurrentMagic'),'0');loaded.input('StartingHP','');loaded.input('StartingMagic','');assert.equal(loaded.read('StartingHP'),'');assert.equal(loaded.read('StartingMagic'),'');assert.equal(loaded.read('CurrentHP'),'4');assert.equal(loaded.read('CurrentMagic'),'0');
 });
 test('saved sanity, skill improvements and zero current resources survive automatic initialization and stat changes',()=>{
- const ui=sheet({POW:'70',DEX:'60',CON:'50',SIZ:'50',StartingSanity:'55',CurrentSanity:'0',Skill_54:'65',CurrentHP:'0',CurrentMagic:'0'});ui.input('POW','80');ui.input('DEX','80');assert.equal(ui.read('StartingSanity'),'55');assert.equal(ui.read('CurrentSanity'),'0');assert.equal(ui.read('Skill_54'),'65');assert.equal(ui.read('CurrentHP'),'0');assert.equal(ui.read('CurrentMagic'),'0');
+ const ui=sheet({POW:'70',DEX:'60',CON:'50',SIZ:'50',StartingSanity:'55',CurrentSanity:'0',Skill_54:'65',CurrentHP:'0',CurrentMagic:'0'});ui.input('POW','80');ui.input('DEX','80');assert.equal(ui.read('StartingSanity'),'80');assert.equal(ui.read('CurrentSanity'),'0');assert.equal(ui.read('Skill_54'),'65');assert.equal(ui.read('CurrentHP'),'0');assert.equal(ui.read('CurrentMagic'),'0');
  ui.input('Dodge_Copy','75');assert.equal(ui.read('Skill_54'),'75');ui.input('DEX','90');assert.equal(ui.read('Skill_54'),'75');
+});
+
+test('unentered skills stay completely blank and clearing a selected skill removes its hard/extreme values',()=>{
+ const ui=sheet({POW:'50',DEX:'60',Skill_1_half:'0',Skill_1_fifth:'0',Skill_3_half:'12',Skill_3_fifth:'5',Skill_39:'40'});
+ for(const key of ['Skill_1','Skill_3','Skill_22']){assert.equal(ui.read(key),'');assert.equal(ui.read(key+'_half'),'');assert.equal(ui.read(key+'_fifth'),'');}
+ assert.equal(ui.read('Skill_39_half'),'20');assert.equal(ui.read('Skill_39_fifth'),'8');ui.input('Skill_39','');assert.equal(ui.read('Skill_39_half'),'');assert.equal(ui.read('Skill_39_fifth'),'');
+ ui.input('Skill_1','0');assert.equal(ui.read('Skill_1_half'),'0');assert.equal(ui.read('Skill_1_fifth'),'0');
+});
+test('POW updates old starting sanity while manual current sanity, health and magic remain untouched',()=>{
+ const ui=sheet({POW:'65',DEX:'60',StartingSanity:'50',CurrentSanity:'31',StartingHP:'19',CurrentHP:'7',StartingMagic:'13',CurrentMagic:'4',combatOverrides:{StartingHP:'10',StartingMagic:'10'}});assert.equal(ui.read('StartingSanity'),'65');assert.equal(ui.read('CurrentSanity'),'31');
+ ui.input('POW','75');assert.equal(ui.read('StartingSanity'),'75');assert.equal(ui.read('CurrentSanity'),'31');for(const [key,value]of [['StartingHP','19'],['CurrentHP','7'],['StartingMagic','13'],['CurrentMagic','4']])assert.equal(ui.read(key),value);
+ ui.input('CurrentSanity','0');ui.input('POW','80');assert.equal(ui.read('CurrentSanity'),'0');const loaded=sheet(ui.snapshot());assert.equal(loaded.read('StartingHP'),'19');assert.equal(loaded.read('CurrentSanity'),'0');
+});
+
+test('actual cloud save and reload retain manual HP/MP including cleared fields for personal and prepared sheets',async()=>{
+ const {setup,game,origin}=await import('./library-helper.mjs'),{default:worker}=await import('../worker.mjs');
+ for(const prepared of [false,true]){
+  const fixture=setup(),actor=prepared?'keeper':'alice',id='prepared-resource-test';
+  async function bridge(payload){const response=await worker.fetch(new Request(origin+'/api/migration/bridge',{method:'POST',headers:{Origin:origin,Cookie:'__Host-poklik-session='+fixture.tokens[actor],'Content-Type':'application/json'},body:JSON.stringify(payload)}),fixture.env);const result=await response.json();assert.equal(response.status,200,JSON.stringify(result));return result;}
+  if(prepared)await bridge({table:'game_character_sheets',op:'insert',values:{id,game_id:game,character_name:'Тест',sheet:{}}});
+  const ui=sheet({POW:'50',DEX:'60',CON:'50',SIZ:'50',StartingHP:'10',CurrentHP:'10',StartingMagic:'10',CurrentMagic:'10'});
+  const cache=new Map(),c=ui.context;Object.assign(c,{state:{cloud:true,userId:actor},userId:actor,gameId:game,sheetOwnerId:actor,preparedSheetId:prepared?id:'',isPrepared:prepared,isOwnSheet:!prepared,sheetKey:'cache',saveStatus:{isConnected:false},settingsDirty:false,setSaveStatus(){},safeStore:(k,v)=>cache.set(k,v),localStorage:{getItem:k=>cache.get(k),removeItem:k=>cache.delete(k)},setTimeout:()=>1,clearTimeout(){},AbortSignal,toast:error=>assert.fail(error)});
+  c.supabase={from(table){let op,values;const filters=[];const builder={upsert(v){op='upsert';values=v;return builder;},update(v){op='update';values=v;return builder;},eq(k,v){filters.push(['eq',k,v]);return builder;},select(){return builder;},abortSignal(){return builder;},async maybeSingle(){const result=await bridge({table,op,values,filters});return {data:result.data?.[0]||null,error:result.error};}};return builder;}};
+  vm.runInContext('let saveTimer,pendingSave,saving=false,saveQueue=Promise.resolve(),saveRevision=0;',c);
+  vm.runInContext(source.slice(source.indexOf('    function flushSave(){'),source.indexOf('    flushOpenSheet=')),c);
+  vm.runInContext(source.slice(source.indexOf('    function persist(){'),source.indexOf('    function setField(')),c);
+  for(const [key,value]of [['StartingHP','17'],['CurrentHP','3'],['StartingMagic',''],['CurrentMagic','0']])ui.input(key,value);
+  assert.equal(await vm.runInContext('flushSave()',c),true);
+  const table=prepared?'game_character_sheets':'investigator_sheets';const result=await bridge({table,op:'select',filters:[['eq','game_id',game]]});assert.equal(result.data.length,1);const loaded=sheet(result.data[0].sheet);
+  loaded.input('POW','80');loaded.input('CON','70');assert.equal(loaded.read('StartingHP'),'17');assert.equal(loaded.read('CurrentHP'),'3');assert.equal(loaded.read('StartingMagic'),'');assert.equal(loaded.read('CurrentMagic'),'0');
+ }
 });
