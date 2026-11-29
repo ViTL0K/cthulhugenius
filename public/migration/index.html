@@ -1834,6 +1834,22 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const characteristic=sheetPercentage(read(base));
     return base==='DEX'&&characteristic!==null?Math.floor(characteristic/2):characteristic;
   }
+  function initializeSheetValues(saved,write){
+    let changed=false;
+    const blank=value=>value==null||String(value).trim()==='';
+    const auto={...saved.sheetAutoValues};
+    for(const [key,value] of [['StartingSanity',sheetPercentage(saved.POW)],['Skill_54',sheetSkillValue('Skill_54',name=>name==='Skill_54'?'':saved[name])]]){
+      if(value===null)continue;
+      if(blank(saved[key])||Object.hasOwn(auto,key)&&String(saved[key])===String(auto[key])){
+        const next=String(value);if(String(saved[key]??'')!==next){saved[key]=next;changed=true;}auto[key]=next;write(key,next);
+      }
+    }
+    saved.sheetAutoValues=auto;
+    for(const [key,source]of [['CurrentSanity','StartingSanity'],['CurrentHP','StartingHP'],['CurrentMagic','StartingMagic']]){
+      if(blank(saved[key])&&!blank(saved[source])){saved[key]=String(saved[source]);write(key,saved[key]);changed=true;}
+    }
+    return changed;
+  }
   const combatPrintedFields=[
     ['Weapon_Name0',7.55,11.60,['Зброя','Оружие','Weapon'],['Рукопашний','Драка','Brawl']],
     ['Weapon_Damage0',31.54,7.88,['Пошкодження','Урон','Damage'],['1К3 + БП','1К3 + БУ','1D3 + DB']],
@@ -1849,7 +1865,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     Weapon_Regular0:['Рукопашний бій (%)','Рукопашный бой (%)','Brawl (%)'],
     Dodge_Copy:['Ухиляння (%)','Уклонение (%)','Dodge (%)']
   };
-  const combatOverrideFields=new Set(['MOV','Build','DamageBonus']);
+  const combatOverrideFields=new Set(['MOV','Build','DamageBonus','StartingHP','StartingMagic']);
   const combatSkillSources={Weapon_Regular0:'Skill_3',Dodge_Copy:'Skill_54'};
 
   const wrappingSheetFields=new Set(['Investigators_Name','Birthplace','Pronouns','Residence','Occupation']);
@@ -2100,7 +2116,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const migrate={Investigators_Name:'char_name',Birthplace:'birthplace',Pronouns:'gender',Residence:'residence',Occupation:'occupation',Age:'age',STR:'stat_str',SIZ:'stat_siz',CON:'stat_con',POW:'stat_pow',DEX:'stat_dex',APP:'stat_app',INT:'stat_int',EDU:'stat_edu',CurrentHP:'hp_now',CurrentMagic:'mp_now',CurrentLuck:'luck_now'};
     for(const [target,source] of Object.entries(migrate))if(saved[target]==null&&old[source]!=null)saved[target]=old[source];
     let fields;
-    try{fields=(await fetch('/investigator-sheet-fields.json').then(r=>{if(!r.ok)throw Error('fields');return r.json()})).fields}catch{if(isCurrent())toast('Не вдалося завантажити поля листа. Спробуй ще раз.');return}
+    try{fields=(await fetch('/investigator-sheet-fields.json?v=111').then(r=>{if(!r.ok)throw Error('fields');return r.json()})).fields}catch{if(isCurrent())toast('Не вдалося завантажити поля листа. Спробуй ще раз.');return}
     if(!isCurrent())return;
     fields.push(...combatPrintedFields);
     state.sheetOwnerId=sheetOwnerId;
@@ -2130,7 +2146,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
         return `<button class="sheet-roll-hit sheet-skill-roll" type="button" value="${val}" style="${pos}" data-sheet-key="${key}" data-sheet-roll="${keyForRoll}" data-sheet-label="${label}" aria-label="Кинути: ${label}"><span hidden data-printed-term>${label}</span><span data-extreme-value></span><span class="sheet-die" aria-hidden="true">⚄</span></button>`;
       }
       const combatLabel=f.combatLabel||combatCalculatedLabels[f.name];
-      const readOnly=f.readonly&&!combatLabel;
+      const readOnly=f.readonly&&!combatLabel&&!combatOverrideFields.has(f.name);
       const attrs=`style="${pos+lineHeight}" data-sheet-key="${key}" aria-label="${key}" title="${key}" ${readOnly?'readonly':''} ${f.maxLength?`maxlength="${f.maxLength}"`:''}`;
       if(wrap||f.multiline)return `<textarea class="sheet-pdf-field sheet-pdf-text${wrap?' sheet-wrapping-field':''}" ${attrs} rows="${wrap?2:ruledRows||Math.max(2,Math.round(f.h*.9))}">${val}</textarea>`;
       return `<input class="sheet-pdf-field sheet-pdf-text${f.placeholder?' sheet-combat-printed':''}" ${attrs} type="text" value="${val}" ${combatSkillSources[f.name]?'inputmode="numeric"':''}>`;
@@ -2263,9 +2279,10 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       body.syncPortrait?.();recalculate(false);
       if(isOwnSheet)safeStore(sheetKey,JSON.stringify(saved));
     }
-    function calculate(f){const c=f.calc;if(!c)return null;const read=k=>saved[k]==null||saved[k]===''?null:Number(String(saved[k]).replace(',','.'));if(c.op==='half'||c.op==='fifth'){const n=sheetSkill(c.source)?sheetPercentage(saved[c.source]):read(c.source);return n==null?'':String(Math.floor(n/(c.op==='half'?2:5)))}if(c.op==='copy')return saved[c.source]??'';if(c.op==='hp'){const a=read('SIZ'),b=read('CON');return a==null||b==null?'':String(Math.floor((a+b)/10))}if(c.op==='maxSanity'){const n=read('Skill_22');return n==null?'':String(99-n)}if(c.op==='insaneSanity'){const n=read('StartingSanity');return n==null?'':String(Math.floor(n/5))}if(c.op==='startingMagic'){const n=read('POW_fifth');return n==null?'':String(Math.floor(n))}if(c.op==='move'){const dex=read('DEX'),str=read('STR'),siz=read('SIZ');if(dex==null||str==null||siz==null)return '';const age=read('Age')||0,mod=age>=80?5:age>=70?4:age>=60?3:age>=50?2:age>=40?1:0;return String((dex<siz&&str<siz?7:dex>siz&&str>siz?9:8)-mod)}if(c.op==='build'||c.op==='damageBonus'){const a=read('STR'),b=read('SIZ');if(a==null||b==null)return ' ';const total=a+b;const step=total<=0?'':total<=64?-2:total<=84?-1:total<=124?0:total<=164?1:total<=204?2:Math.min(17,3+Math.floor((total-205)/80));if(c.op==='build')return step===''?' ':String(step);if(step==='')return ' ';if(step<0)return String(step);if(step===0)return '0';if(step===1)return '+1К4';return `+${step-1}К6`}return null}
+    function calculate(f){const c=f.calc;if(!c)return null;const read=k=>saved[k]==null||saved[k]===''?null:Number(String(saved[k]).replace(',','.'));if(c.op==='half'||c.op==='fifth'){const n=sheetSkill(c.source)?sheetSkillValue(c.source,key=>saved[key]):read(c.source);return n==null?'':String(Math.floor(n/(c.op==='half'?2:5)))}if(c.op==='copy')return sheetSkill(c.source)?sheetSkillValue(c.source,key=>saved[key])??'':saved[c.source]??'';if(c.op==='hp'){const a=read('SIZ'),b=read('CON');return a==null||b==null?'':String(Math.floor((a+b)/10))}if(c.op==='maxSanity'){const n=read('Skill_22');return n==null?'':String(99-n)}if(c.op==='insaneSanity'){const n=read('StartingSanity');return n==null?'':String(Math.floor(n/5))}if(c.op==='startingMagic'){const n=read('POW');return n==null?'':String(Math.floor(n/5))}if(c.op==='move'){const dex=read('DEX'),str=read('STR'),siz=read('SIZ');if(dex==null||str==null||siz==null)return '';const age=read('Age')||0,mod=age>=80?5:age>=70?4:age>=60?3:age>=50?2:age>=40?1:0;return String((dex<siz&&str<siz?7:dex>siz&&str>siz?9:8)-mod)}if(c.op==='build'||c.op==='damageBonus'){const a=read('STR'),b=read('SIZ');if(a==null||b==null)return ' ';const total=a+b;const step=total<=0?'':total<=64?-2:total<=84?-1:total<=124?0:total<=164?1:total<=204?2:Math.min(17,3+Math.floor((total-205)/80));if(c.op==='build')return step===''?' ':String(step);if(step==='')return ' ';if(step<0)return String(step);if(step===0)return '0';if(step===1)return '+1К4';return `+${step-1}К6`}return null}
     function recalculate(save=true){
-      let changed=false;
+      const write=(key,value)=>{const el=body.querySelector(`[data-sheet-key="${CSS.escape(key)}"]`);if(el)el.value=value;};
+      let changed=initializeSheetValues(saved,write);
       for(const f of fields){
         if(!f.calc)continue;
         const el=body.querySelector(`[data-sheet-key="${CSS.escape(f.name)}"]`);
@@ -2290,6 +2307,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
           el.setAttribute('aria-label',description);
         }
       }
+      changed=initializeSheetValues(saved,write)||changed;
       if(changed&&save)persist();
     }
     window.applyInvestigatorSheetData=applySheetData;
@@ -2412,6 +2430,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
         saved.combatOverrides=overrides;
       }
       const source=combatSkillSources[key];
+      if(saved.sheetAutoValues)delete saved.sheetAutoValues[source||key];
       if(source){
         saved[source]=el.value;
         setField(body.querySelector(`[data-sheet-key="${source}"]`),el.value);
