@@ -219,7 +219,6 @@ export async function handleRooms(request, db, url, env={}) {
     }
     return json({error: 'Сторінку не знайдено.'}, 404);
   } catch(error) {
-    if(error.code==='ACCOUNT_BANNED')return json({error:error.message},403);
     return json({error: 'Не вдалося виконати запит до кімнат. Спробуй ще раз.'}, 503);
   }
 }

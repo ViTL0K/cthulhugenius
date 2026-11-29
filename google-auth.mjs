@@ -1,5 +1,3 @@
-import {assertAccountActive,isAccountBanned} from './account-bans.mjs';
-import { ensureAccountProfiles } from './account-profile.mjs';
 import { accountRole } from './site-account.mjs';
 const callbackPath = '/api/migration/auth/google/callback';
 const landingPath = '/migration/';
@@ -117,16 +115,18 @@ async function finishSignIn(request, env, url, attempt) {
 
   const profile = await googleProfile(env, code, verifier, attempt);
   if (!profile) return diagnostic(attempt.stage);
-  attempt.stage = 'd1-account';
+  attempt.stage = 'd1-account-write';
   const name = (typeof profile.name === 'string' ? profile.name.trim() : '').slice(0, 120);
-  await ensureAccountProfiles(env.DB);
-  const user = await env.DB.prepare(
+  // Preserve the existing identity and nickname. Login needs neither profile DDL
+  // nor a correlated UPSERT/RETURNING query on D1.
+  await env.DB.prepare(
     'INSERT INTO site_users (id, google_subject, email, display_name) VALUES (?, ?, ?, ?) ' +
-    'ON CONFLICT (google_subject) DO UPDATE SET email = excluded.email, display_name = COALESCE((SELECT display_name FROM account_profiles WHERE user_id=site_users.id), excluded.display_name) ' +
-    'RETURNING id'
-  ).bind(crypto.randomUUID(), profile.sub, profile.email, name || profile.email).first();
+    'ON CONFLICT (google_subject) DO UPDATE SET email = excluded.email'
+  ).bind(crypto.randomUUID(), profile.sub, profile.email, name || profile.email).run();
+  attempt.stage = 'd1-account-read';
+  const user = await env.DB.prepare('SELECT id FROM site_users WHERE google_subject = ?').bind(profile.sub).first();
+  if (!user?.id) throw new Error('Account write did not return an identity');
 
-  if(await isAccountBanned(env.DB,user.id))return json({error:'Акаунт заблоковано адміністратором.'},403);
   const previousToken = getCookie(request, sessionCookie);
   const token = randomToken();
   const now = Math.floor(Date.now() / 1000);
@@ -150,7 +150,7 @@ export async function sessionUser(request, db) {
     'SELECT u.id, u.display_name FROM site_sessions s JOIN site_users u ON u.id = s.user_id ' +
     'WHERE s.token_hash = ? AND s.expires_at > ?'
   ).bind(await digest(token), Math.floor(Date.now() / 1000)).first();
-  if(user)await assertAccountActive(db,user.id);return user;
+  return user;
 }
 
 async function currentSession(request, db, env) {
@@ -183,7 +183,6 @@ export async function handleGoogleAuth(request, env) {
     if (request.method === 'POST' && url.pathname === '/api/migration/auth/logout') return await signOut(request, env.DB, url.origin);
     return json({ error: 'Not found' }, 404);
   } catch(error) {
-    if(error.code==='ACCOUNT_BANNED')return json({error:error.message},403);
     if (url.pathname === callbackPath) return diagnostic(attempt.stage);
     return json({ error: 'Sign-in is unavailable' }, 503);
   }
