@@ -85,3 +85,15 @@ test('removed ban endpoint cannot revoke sessions and old ban records do not res
  }finally{globalThis.fetch=original;}
  assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM site_users').get().n,4);
 });
+
+test('feedback archiving is admin-only, reversible, preserves status/content and validates patches',async()=>{
+ const {call,rpc}=setup();const report=await rpc('player','submit_feedback',{text:'Звернення для архіву',kind:'Ідея'});const id=report.data.id;
+ assert.equal((await call('player','/api/migration/admin/feedback',{id,archived:true})).status,403);
+ assert.equal((await call('owner','/api/migration/admin/feedback',{id,status:'reviewed'})).status,200);
+ assert.equal((await call('owner','/api/migration/admin/feedback',{id,archived:true})).status,200);
+ let row=(await call('owner','/api/migration/admin/overview')).feedback.find(item=>item.id===id);assert.equal(row.archived,true);assert.equal(row.status,'reviewed');assert.equal(row.text,'Звернення для архіву');assert.ok(row.archived_at);
+ assert.equal((await call('owner','/api/migration/admin/feedback',{id,status:'done'})).status,200);assert.equal((await call('owner','/api/migration/admin/feedback',{id,archived:false})).status,200);
+ row=(await call('owner','/api/migration/admin/overview')).feedback.find(item=>item.id===id);assert.equal(row.archived,false);assert.equal(row.archived_at,null);assert.equal(row.status,'done');
+ for(const patch of [{id},{id,archived:'true'},{id,status:'invalid'}])assert.equal((await call('owner','/api/migration/admin/feedback',patch)).status,400);
+ assert.equal((await call('owner','/api/migration/admin/feedback',{id:'missing',archived:true})).status,404);
+});

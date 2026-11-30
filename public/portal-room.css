@@ -62,3 +62,7 @@ html,body{max-width:100%;overflow-x:hidden}#roomView *,#appearanceSettings *{box
 @media(max-width:520px){.room-announcement-actions>.btn{flex:1 1 100%}.member-sheets-section .game-row>.btn{width:100%}.member-sheets-section .game-row{gap:14px;padding:15px}.member-sheets-manager{gap:22px}}
 
 .room-extras-editor{display:grid;gap:16px}.room-extras-editor .field{margin:0}.room-extras-preview{display:block;max-width:100%;max-height:260px;object-fit:contain;margin:auto}.room-profile-preview{width:130px;height:130px;border-radius:50%;overflow:hidden;margin:auto;border:1px solid var(--line)}.room-profile-preview img{width:100%;height:100%;object-fit:cover}.room-extras-actions{display:flex;gap:10px;flex-wrap:wrap}.room-map-button{min-height:36px;white-space:nowrap}
+
+/* The room identity keeps the background of its header in every theme. */
+#roomView .room-home,#roomView .room-home:hover,#roomView .room-home:focus-visible,#roomView .room-home .brand-mark{background:transparent!important;box-shadow:none}
+#roomView .room-home:focus-visible{outline:2px solid var(--gold);outline-offset:3px}

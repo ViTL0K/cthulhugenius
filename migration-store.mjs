@@ -340,8 +340,12 @@ async function adminApi(ctx,request,url,env){
   }
   if(tail==='feedback'){
     const item=(await raw(ctx,'feedback')).find(r=>r.id===data.id);if(!item)fail('Повідомлення не знайдено.',404);
-    if(!['new','reviewed','done'].includes(data.status))fail('Некоректний стан.');
-    await put(ctx,'feedback',{...item,status:data.status},item.id);return json({ok:true});
+    if(data.status===undefined&&data.archived===undefined)fail('Вкажи стан або архівування.');
+    if(data.status!==undefined&&!['new','reviewed','done'].includes(data.status))fail('Некоректний стан.');
+    if(data.archived!==undefined&&typeof data.archived!=='boolean')fail('Некоректне архівування.');
+    const next={...item};if(data.status!==undefined)next.status=data.status;
+    if(data.archived!==undefined){next.archived=data.archived;next.archived_at=data.archived?now():null;}
+    await put(ctx,'feedback',next,item.id);return json({ok:true});
   }
   if(tail==='rooms')return json({room:await rpc(ctx,'create_game',{game_title:data.title,game_description:data.description||''},request,env)});
   const room=/^rooms\/([a-f0-9-]{36})\/(open|update)$/.exec(tail);

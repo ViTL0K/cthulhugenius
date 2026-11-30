@@ -297,7 +297,7 @@ dialog:has(#appearanceSettings) {
 .portal-accent-presets{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.portal-accent-presets button{border:1px solid var(--line);border-left:5px solid var(--swatch);border-radius:5px;padding:6px 9px;background:var(--panel);color:var(--ink);font-size:12px}
 .portal-color-sample{display:flex;align-items:center;gap:12px;padding:20px;border:1px solid var(--line);border-radius:7px}.portal-color-sample span{padding:10px 14px;border-radius:5px}.portal-color-sample span:first-child{flex:1}
 body[data-custom-colors] :is(.room,.view,.entry,.portal,.portal-grid){color:var(--base-ink)}
-body[data-custom-colors] :is(.panel,.roster,.toolbox,.chatbox,.portal-card,.entry-card,.join-card,.room-home,.library-editor,.library-browser,.library-access-popup,dialog,.card){background:var(--panel)!important;color:var(--ink);border-color:var(--line)}
+body[data-custom-colors] :is(.panel,.roster,.toolbox,.chatbox,.portal-card,.entry-card,.join-card,.library-editor,.library-browser,.library-access-popup,dialog,.card){background:var(--panel)!important;color:var(--ink);border-color:var(--line)}
 body[data-custom-colors] :is(.tool-btn,.message,.library-card,.library-toolbar,.library-prose,.field label,.chat-target){color:var(--ink)}
 body[data-custom-colors] :is(input,textarea,select):not(.sheet-pdf-text){background:var(--panel2)!important;color:var(--ink)!important;border-color:var(--line)!important}
 body[data-custom-colors] :is(.btn.primary,.primary,.button){background:var(--gold)!important;border-color:var(--gold)!important;color:var(--accent-ink)!important}

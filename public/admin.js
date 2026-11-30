@@ -1,3 +1,4 @@
+import {createFeedbackView} from './admin-feedback.js?v=114';
 import {createAdminEditor} from './admin-editor.js?v=101';
 const $=s=>document.querySelector(s);
 const labels={overview:'Огляд порталу',rooms:'Пригоди й кімнати',sheets:'Листи персонажів',content:'Наповнення сайту',accounts:'Акаунти та ролі',requests:'Запити на права ведучого',feedback:'Повідомлення та ідеї'};
@@ -21,6 +22,7 @@ async function workspace(game,tool='',extra={}){
   const target=new URL(url,location.origin);if(tool)target.searchParams.set('tool',tool);for(const [key,value] of Object.entries(extra))if(value)target.searchParams.set(key,value);
   location.assign(target.pathname+target.search);
 }
+const feedbackView=createFeedbackView({document,tabs:$('#feedback-tabs'),list:$('#feedback-list'),save:patch=>api('feedback',patch),refresh:()=>refresh(),onError:message=>status(message,true),translate:key=>window.cthLocale?.ui(key,document.documentElement.lang)||key});
 function roomCard(room){
   const card=node('article',undefined,'card');card.append(node('h3',room.title),node('p',room.description||'Пригода без опису'),node('div','Кімната: '+room.room_code,'code'),node('p',`Ведучий: ${room.keeper_name} · Учасників: ${room.member_count}\nЛистів: ${room.sheet_count} · Матеріалів: ${room.material_count} · Файлів: ${room.file_count}`));
   const actions=node('div',undefined,'room-actions');
@@ -44,8 +46,8 @@ function render(){
   }));
   $('#request-count').textContent=state.requests.length?String(state.requests.length):'';
   $('#request-list').replaceChildren(...(state.requests.length?state.requests.map(item=>{const row=node('article');row.append(node('h3',item.display_name||accountNames.get(item.user_id)||'Користувач'),node('p',item.reason||'Без пояснення'),node('small',new Date(item.created_at).toLocaleString('uk-UA')));const actions=node('div',undefined,'room-actions');for(const [action,label] of [['approve','Призначити ведучим'],['reject','Відхилити']])actions.append(button(label,async()=>{await api('requests',{id:item.id,action});await refresh();}));row.append(actions);return row;}):[empty('Нових запитів немає.')]));
-  $('#feedback-count').textContent=String(state.feedback.filter(f=>f.status==='new').length||'');
-  $('#feedback-list').replaceChildren(...(state.feedback.length?[...state.feedback].reverse().map(item=>{const row=node('article');row.append(node('h3',item.kind||'Повідомлення'),node('small',(item.display_name||'Користувач')+' · '+new Date(item.created_at).toLocaleString('uk-UA')),node('p',item.text));const select=node('select');select.setAttribute('aria-label','Стан повідомлення');for(const [value,label] of [['new','Нове'],['reviewed','На розгляді'],['done','Вирішено']]){const option=node('option',label);option.value=value;select.append(option);}select.value=item.status||'new';row.append(select,button('Зберегти стан',async()=>{await api('feedback',{id:item.id,status:select.value});await refresh();}));return row;}):[empty('Повідомлень поки немає.')]));
+  $('#feedback-count').textContent=String(state.feedback.filter(f=>f.status==='new'&&!f.archived).length||'');
+  feedbackView.render(state.feedback);
 }
 async function refresh(){state=await api('overview');render();$('#identity').textContent=state.user.display_name+' · Адміністратор';$('#signout').hidden=false;$('#access').hidden=true;$('#dashboard').hidden=false;}
 function editRoom(room){editingRoom=room.id;const form=$('#edit-room');form.elements.title.value=room.title;form.elements.description.value=room.description;$('#edit-status').textContent='';$('#room-editor').showModal();}

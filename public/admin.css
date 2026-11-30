@@ -5,3 +5,13 @@
 
 
 #account-rows td:nth-child(3)>button{margin-left:8px}
+
+/* Wider cabinet workspace with rounded central sections. */
+.layout{max-width:1880px;grid-template-columns:220px minmax(0,1fr)}
+.workspace{padding:26px;min-width:0}.panel{padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:18px;min-width:0}
+.feedback-tabs{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 18px}.feedback-tabs .feedback-tab{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);background:transparent;white-space:nowrap;min-height:42px}
+.feedback-tabs .feedback-tab[aria-pressed=true]{background:var(--gold);color:var(--bg);border-color:var(--gold)}
+.feedback-tab-count{display:inline-grid;place-items:center;min-width:23px;padding:1px 6px;border-radius:20px;background:#0002;font-size:12px}
+.feedback-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}.feedback-actions :is(select,button){min-height:42px}.feedback-actions select{flex:1 1 160px}.feedback-card{min-width:0}.feedback-card p{line-height:1.65}
+@media(max-width:1000px){.layout{grid-template-columns:190px minmax(0,1fr)}.workspace{padding:18px}.panel{padding:18px}}
+@media(max-width:700px){.layout{display:block}.workspace{padding:16px 10px}.panel{padding:16px;border-radius:15px}.feedback-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.feedback-tabs .feedback-tab{justify-content:space-between;padding:9px 10px;white-space:normal}.feedback-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.feedback-actions select{grid-column:1/-1;width:100%}.feedback-actions button{padding:9px 10px;overflow-wrap:anywhere}.list article.feedback-card{padding:16px}}
