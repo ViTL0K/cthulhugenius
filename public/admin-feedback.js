@@ -2,7 +2,7 @@
 export function createFeedbackView({document,tabs,list,save,refresh,onError=()=>{},translate=key=>key}){
  let items=[],filter='new';const t=key=>translate(key);
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
- const groups=[['new','Нові'],['reviewed','Вирішується'],['done','Зроблені'],['archive','Архів']];
+ const groups=[['new','Нові'],['reviewed','Вирішується'],['done','Зроблено'],['archive','Архів']];
  const group=item=>item.archived===true?'archive':['new','reviewed','done'].includes(item.status)?item.status:'new';
  function button(label,action){const el=node('button',t(label));el.type='button';el.addEventListener('click',action);return el;}
  async function update(row,patch){const buttons=[...row.querySelectorAll('button,select')];buttons.forEach(el=>el.disabled=true);try{await save(patch);await refresh();}catch(error){onError(error.message);}finally{buttons.forEach(el=>el.disabled=false);}}

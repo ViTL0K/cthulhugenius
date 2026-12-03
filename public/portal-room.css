@@ -66,3 +66,22 @@ html,body{max-width:100%;overflow-x:hidden}#roomView *,#appearanceSettings *{box
 /* The room identity keeps the background of its header in every theme. */
 #roomView .room-home,#roomView .room-home:hover,#roomView .room-home:focus-visible,#roomView .room-home .brand-mark{background:transparent!important;box-shadow:none}
 #roomView .room-home:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* Notes keep their creation control above the scrolling record list. */
+.private-notes-toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;background:var(--panel);border-bottom:1px solid var(--line)}
+.private-notes-toolbar>div{min-width:0;flex:1}.private-notes-toolbar .material-filter{margin:0}.private-notes-toolbar>.btn{flex:none}
+.private-note-card{margin:12px 0;padding:0!important;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel2)}
+.private-note-card>summary{cursor:pointer;padding:14px 16px;line-height:1.5;overflow-wrap:anywhere;color:var(--ink)}
+.private-note-card>summary::marker{color:var(--gold)}.private-note-body{padding:0 16px 16px}.private-note-body .clue-note{white-space:pre-wrap;overflow-wrap:anywhere}
+#newPrivateNote{scroll-margin-top:90px;padding:16px 0}#newPrivateNote>summary{display:none}.private-notes-window [hidden]{display:none!important}
+/* A centered next-session widget leaves room controls at the right. */
+#roomView .room-head{grid-template-columns:minmax(0,1fr) minmax(180px,360px) minmax(0,1fr)}
+#roomView .room-controls{grid-column:3}.room-next-game{grid-column:2;grid-row:1;justify-self:center;text-align:center;min-width:0;max-width:100%}
+.next-game-label{display:block;padding:9px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--gold2,var(--gold));font:inherit;font-size:12px;line-height:1.4;overflow-wrap:anywhere}.game-today .next-game-label{border-color:var(--gold);box-shadow:0 0 14px #c7a96b22;font-weight:700}
+.next-game-form{display:grid;gap:16px}.next-game-form label{display:grid;gap:8px}.next-game-form input{width:100%;color-scheme:dark}
+#roomView .library-toolbar .btn,#roomView .library-crumbs button{min-height:38px;padding:8px 13px;border-radius:12px;font-weight:650}.library-crumbs{gap:9px}
+#roomView .library-toolbar .icon-btn{width:38px;height:38px;border-radius:12px}
+@media(max-width:1050px){#roomView .room-head{grid-template-columns:minmax(0,1fr) auto}#roomView .room-controls{grid-column:2}#roomView .room-next-game{grid-row:2;grid-column:1/-1;margin-bottom:5px}.next-game-label{padding:7px 12px}}
+@media(max-width:540px){.private-notes-toolbar{gap:8px;flex-wrap:wrap}.private-notes-toolbar>.btn{margin-left:auto}.private-notes-toolbar>div{flex-basis:100%}#newPrivateNote{scroll-margin-top:140px}.private-note-card>summary{padding:12px}#roomView .library-crumbs button{padding:7px 9px}}
+
+.portal-home-brand{color:inherit;text-decoration:none}.portal-home-brand:focus-visible{outline:2px solid var(--gold);outline-offset:5px;border-radius:12px}

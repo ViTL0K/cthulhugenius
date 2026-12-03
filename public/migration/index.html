@@ -292,7 +292,7 @@ body:has(#roomView.active){overflow:hidden}
 <link rel="stylesheet" href="/portal-rules.css?v=51">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=114"></script>
+<script src="/locale.js?v=115"></script>
 <script src="/sheet-print-labels.js?v=78"></script>
 <script src="/localized-sheet.js?v=78"></script>
 <style>
@@ -308,7 +308,7 @@ body:has(#roomView.active){overflow:hidden}
 <link rel="stylesheet" href="/portal-fonts.css?v=102"><link rel="stylesheet" href="/material-library.css?v=109"><script defer src="/portal-fonts.js?v=102"></script>
 <link rel="stylesheet" href="/portal-appearance.css?v=114"><script defer src="/portal-appearance.js?v=102"></script>
 <link rel="stylesheet" href="/portal-tour.css?v=99"><script defer src="/portal-tour.js?v=99"></script>
-<link rel="stylesheet" href="/portal-room.css?v=114">
+<link rel="stylesheet" href="/portal-room.css?v=115">
 <style>body[data-admin-embedded] main.app,body[data-admin-embedded] #siteUpdateNotice,body[data-admin-embedded] [data-action="site-management"]{display:none!important}body[data-admin-embedded]{min-height:100dvh}body[data-admin-embedded] dialog:not(.library-editor):not(.library-access-popup){width:calc(100vw - 12px);max-width:none;max-height:calc(100dvh - 12px);margin:auto}body[data-admin-embedded] dialog.library-browser{height:calc(100dvh - 12px)}body[data-admin-embedded]:has(dialog[open]) #embedded-editor-status{display:none}#embedded-editor-status{padding:24px;color:var(--muted)}</style>
 <link rel="stylesheet" href="/investigator-sheet.css?v=103">
 </head>
@@ -338,7 +338,7 @@ body:has(#roomView.active){overflow:hidden}
 
   <section id="portalView" class="view">
     <div class="portal-shell">
-      <header class="topbar"><div class="brand-mini"><div class="brand-mark">☼</div><strong>Поклик Ктулху</strong></div><div class="top-actions"><span id="portalUser" class="pill"></span><button class="icon-btn" data-action="settings" aria-label="Налаштування" data-ui-aria-label="Налаштування">⚙</button></div></header>
+      <header class="topbar"><a class="brand-mini portal-home-brand" href="/migration/?workspace=1&amp;home=1"><div class="brand-mark">☼</div><strong>Поклик Ктулху</strong></a><div class="top-actions"><span id="portalUser" class="pill"></span><button class="icon-btn" data-action="settings" aria-label="Налаштування" data-ui-aria-label="Налаштування">⚙</button></div></header>
       <section class="portal-content"><h1 class="eyebrow portal-heading"><span data-ui-text="Особистий ігровий портал">Особистий ігровий портал</span></h1><div id="portalQuotes" hidden>
           <p id="portalQuoteText"></p>
           <div class="quote-controls" id="portalQuoteControls" style="justify-content:center;margin-bottom:8px">
@@ -364,7 +364,7 @@ body:has(#roomView.active){overflow:hidden}
 
   <section id="roomView" class="view">
     <div class="room"><button type="button" class="panel-toggle panel-toggle-right" data-panel-toggle="right" aria-label="Згорнути інструменти" aria-expanded="true">›</button>
-      <header class="room-head"><div class="room-title"><button type="button" data-action="portal" class="room-home" title="На головну порталу" data-ui-title="На головну порталу"><span class="brand-mark home-mark"><img id="roomCover" alt="Обкладинка пригоди" hidden><span class="cover-fallback" id="roomCoverFallback">☼</span></span><strong id="gameTitle">Північний архів</strong></button><button class="mono room-id" type="button" data-action="copy-room-code" title="Скопіювати код кімнати" data-ui-title="Скопіювати код кімнати"><span data-ui-text="КІМНАТА">КІМНАТА</span> <b id="roomCodeLabel">CTH-1926</b></button></div><div class="room-controls"><button class="icon-btn" data-action="settings" aria-label="Налаштування сайту" data-ui-aria-label="Налаштування сайту">⚙</button></div></header>
+      <header class="room-head"><div class="room-title"><button type="button" data-action="portal" class="room-home" title="На головну порталу" data-ui-title="На головну порталу"><span class="brand-mark home-mark"><img id="roomCover" alt="Обкладинка пригоди" hidden><span class="cover-fallback" id="roomCoverFallback">☼</span></span><strong id="gameTitle">Північний архів</strong></button><button class="mono room-id" type="button" data-action="copy-room-code" title="Скопіювати код кімнати" data-ui-title="Скопіювати код кімнати"><span data-ui-text="КІМНАТА">КІМНАТА</span> <b id="roomCodeLabel">CTH-1926</b></button></div><div id="roomNextGame" class="room-next-game" aria-live="polite" hidden></div><div class="room-controls"><button class="icon-btn" data-action="settings" aria-label="Налаштування сайту" data-ui-aria-label="Налаштування сайту">⚙</button></div></header>
       <aside class="roster" aria-label="Учасники" data-ui-aria-label="Учасники"><div class="roster-label"><span data-ui-text="Ведучий">Ведучий</span></div><div class="person"><button class="avatar" type="button">В</button><span id="keeperName">Віталій<span class="role">Ведучий</span></span><i class="status" id="keeperStatus" title="Офлайн"></i></div><div class="roster-label"><span data-ui-text="Гравці">Гравці</span> · <span id="playerCount">3</span> <button class="chat-target keeper-only" data-action="add-player"><span data-ui-text="Код для гравців">Код для гравців</span></button></div><div id="playersList"></div><section class="keeper-roll-history" id="keeperRollPanel"><div id="keeperRollLog" class="hidden-roll-log" aria-label="Приховані кидки"></div></section></aside>
       <section class="stage library-stage" aria-label="Матеріали гри"><div id="structuredMaterialsMount" style="height:100%"></div><div hidden id="legacyStage">
         <div class="stage-top"><div class="stage-controls"><button data-action="zoom-out" title="Віддалити">−</button><button data-action="zoom-in" title="Наблизити">+</button><button data-action="fit-map" title="За розміром">□</button><label class="upload-label" for="uploadInput" title="Додати картку на сцену">＋</label></div></div>
@@ -393,8 +393,9 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 </script>
 <script src="/migration-client.js?v=100"></script>
 <script src="/portal-rules.js?v=52"></script>
-<script src="/portal-localization.js?v=114"></script>
+<script src="/portal-localization.js?v=115"></script>
 <script src="/room-extras.js?v=110"></script>
+<script src="/room-schedule.js?v=115"></script>
 <script src="/material-image-viewer.js?v=110"></script>
 <script src="/material-library.js?v=109"></script>
 <script src="/audio-timeline.js?v=108"></script>
@@ -741,6 +742,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     return translations?.[language==='ru'?0:language==='en'?1:-1]??ukrainian;
   }
   const roomExtras=window.createRoomExtras({state,rpc:async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;},openModal:(...args)=>openInterfaceModal(...args),toast:message=>toast(message),onPortrait:payload=>receiveParticipant(payload),isActive:()=>$('#roomView').classList.contains('active'),translate:key=>uiText(key)});
+  const roomSchedule=window.createRoomSchedule({state,root:$('#roomNextGame'),rpc:async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;},openModal:(...args)=>openInterfaceModal(...args),toast:message=>toast(message),isActive:()=>$('#roomView').classList.contains('active'),translate:key=>uiText(key)});
   function openInterfaceModal(title,body,footer){
     openModal(title,body,footer,'interface');
   }
@@ -782,7 +784,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   }
   const portalRules=createPortalRules({modal,openModal,supabase,escape:esc});
   function activeRoomKey(){return 'cth-active-room:'+state.userId}
-  function show(view){if(view!=='room')window.closeMaterialImage?.();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+view+'View').classList.add('active');window.scrollTo(0,0);if(view==='room'){$('#roomView').dataset.tourUser=state.userId||'';$('#roomView').dataset.tourRole=state.role;if(!adminEmbedded)window.portalTour?.enter({userId:state.userId,role:state.role});if(state.userId&&state.gameId)sessionStorage.setItem(activeRoomKey(),state.gameId);restoreChatDrafts();scrollChats();resumeRoom()}if(state.roomSub)void updatePresence(true)}
+  function show(view){if(view!=='room')window.closeMaterialImage?.();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+view+'View').classList.add('active');window.scrollTo(0,0);if(view==='room'){void roomSchedule.refresh(true);$('#roomView').dataset.tourUser=state.userId||'';$('#roomView').dataset.tourRole=state.role;if(!adminEmbedded)window.portalTour?.enter({userId:state.userId,role:state.role});if(state.userId&&state.gameId)sessionStorage.setItem(activeRoomKey(),state.gameId);restoreChatDrafts();scrollChats();resumeRoom()}if(state.roomSub)void updatePresence(true)}
   function toast(msg){const t=$('#toast');t.textContent=uiText(msg);t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
   function applyTheme(value){
     const selector=$('#entryThemeSelect');
@@ -862,7 +864,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       ? `<span class="role roster-character" title="${esc(name)}">${esc(name)}</span>`
       : `<span class="role">${uiText("Гравець")}</span>`;
   }
-  function onlineIds(){const presence=state.roomSub?.presenceState?.()||{};return new Set(Object.values(presence).flat().filter(x=>x?.active).map(x=>x.user_id))}function renderPresence(){const online=onlineIds();$$('#playersList [data-user-id]').forEach(row=>{const active=online.has(row.dataset.userId),dot=row.querySelector('.status');dot?.classList.toggle('online',active);if(dot)dot.title=active?'У мережі':'Офлайн'});const keeper=state.members.find(m=>m.role==='keeper');if(keeper){$('#keeperStatus').classList.toggle('online',online.has(keeper.user_id));$('#keeperStatus').title=online.has(keeper.user_id)?'У мережі':'Офлайн'}}function players(){void roomExtras.refreshProfiles();void refreshSheetAvatars();for(const m of state.members){const profile=state.scenes[0]?.participants?.[m.user_id];if(profile?.name&&!readJSON('cth-room-self-names:'+state.gameId,{})[m.user_id])m.display_name=profile.name;}const names=state.cloud?state.members.filter(m=>m.role==='player').map(m=>m.display_name):demoNames(),online=onlineIds(),list=$('#playersList');list.innerHTML=state.members.filter(m=>m.role==='player').map(m=>`<div class="person ${m.display_name===state.name?'active':''}" data-user-id="${esc(m.user_id)}"><button class="avatar" data-action="view-participant" data-user-id="${esc(m.user_id)}" title="Відкрити персонажа">${participantAvatar(m)}</button><span><button class="participant-name" data-action="view-participant" data-user-id="${esc(m.user_id)}">${esc(m.display_name)}</button>${rosterCharacterLabel(m.user_id)}</span><i class="status ${online.has(m.user_id)?'online':''}" title="${online.has(m.user_id)?'У мережі':'Офлайн'}"></i></div>`).join('');$('#playerCount').textContent=names.length;const keeper=state.members.find(m=>m.role==='keeper');if(keeper){$('#keeperName').innerHTML='<button class="participant-name" data-action="view-participant" data-user-id="'+esc(keeper.user_id)+'">'+esc(keeper.display_name)+'</button><span class="role">'+uiText('Ведучий')+'</span>';const avatar=$('#keeperName').previousElementSibling;avatar.innerHTML=participantAvatar(keeper);avatar.dataset.action='view-participant';avatar.dataset.userId=keeper.user_id;avatar.setAttribute('role','button');avatar.tabIndex=0;$('#keeperStatus').classList.toggle('online',online.has(keeper.user_id));$('#keeperStatus').title=online.has(keeper.user_id)?'У мережі':'Офлайн'}renderRecipient();renderRoomRole();renderRollHistory();$('#noteCount').textContent=state.notes.length;}
+  function onlineIds(){const presence=state.roomSub?.presenceState?.()||{};return new Set(Object.values(presence).flat().filter(x=>x?.active).map(x=>x.user_id))}function renderPresence(){const online=onlineIds();$$('#playersList [data-user-id]').forEach(row=>{const active=online.has(row.dataset.userId),dot=row.querySelector('.status');dot?.classList.toggle('online',active);if(dot)dot.title=active?'У мережі':'Офлайн'});const keeper=state.members.find(m=>m.role==='keeper');if(keeper){$('#keeperStatus').classList.toggle('online',online.has(keeper.user_id));$('#keeperStatus').title=online.has(keeper.user_id)?'У мережі':'Офлайн'}}function players(){void roomSchedule.refresh();void roomExtras.refreshProfiles();void refreshSheetAvatars();for(const m of state.members){const profile=state.scenes[0]?.participants?.[m.user_id];if(profile?.name&&!readJSON('cth-room-self-names:'+state.gameId,{})[m.user_id])m.display_name=profile.name;}const names=state.cloud?state.members.filter(m=>m.role==='player').map(m=>m.display_name):demoNames(),online=onlineIds(),list=$('#playersList');list.innerHTML=state.members.filter(m=>m.role==='player').map(m=>`<div class="person ${m.display_name===state.name?'active':''}" data-user-id="${esc(m.user_id)}"><button class="avatar" data-action="view-participant" data-user-id="${esc(m.user_id)}" title="Відкрити персонажа">${participantAvatar(m)}</button><span><button class="participant-name" data-action="view-participant" data-user-id="${esc(m.user_id)}">${esc(m.display_name)}</button>${rosterCharacterLabel(m.user_id)}</span><i class="status ${online.has(m.user_id)?'online':''}" title="${online.has(m.user_id)?'У мережі':'Офлайн'}"></i></div>`).join('');$('#playerCount').textContent=names.length;const keeper=state.members.find(m=>m.role==='keeper');if(keeper){$('#keeperName').innerHTML='<button class="participant-name" data-action="view-participant" data-user-id="'+esc(keeper.user_id)+'">'+esc(keeper.display_name)+'</button><span class="role">'+uiText('Ведучий')+'</span>';const avatar=$('#keeperName').previousElementSibling;avatar.innerHTML=participantAvatar(keeper);avatar.dataset.action='view-participant';avatar.dataset.userId=keeper.user_id;avatar.setAttribute('role','button');avatar.tabIndex=0;$('#keeperStatus').classList.toggle('online',online.has(keeper.user_id));$('#keeperStatus').title=online.has(keeper.user_id)?'У мережі':'Офлайн'}renderRecipient();renderRoomRole();renderRollHistory();$('#noteCount').textContent=state.notes.length;}
   let avatarRefreshAt=0,avatarRefreshBusy=false,avatarRoom=null;
   function roomAvatars(){
     if(!avatarRoom||avatarRoom.gameId!==state.gameId||avatarRoom.viewer!==state.userId){
@@ -1187,7 +1189,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const launch=new URLSearchParams(location.search);
     if(state.accountRole==='admin'&&launch.get('workspace')!=='1'){location.replace('/migration/admin/');return;}
     show('portal');updateName();void loadQuotes().catch(()=>{});
-    const requested=launch.get('room'),activeGame=requested||(restoreRoom?sessionStorage.getItem(activeRoomKey()):null);
+    const requested=launch.get('room'),activeGame=launch.get('home')==='1'?null:requested||(restoreRoom?sessionStorage.getItem(activeRoomKey()):null);
     await loadCloudGames(activeGame||'');updateName();players();
     if(activeGame&&activeGame===state.gameId){show('room');renderRoomRole();}
     if(state.accountRole==='admin'){
@@ -2817,28 +2819,33 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   }
   function notes(){
     if(!canUseRoomNotes())return;
+    const expanded=new Set([...document.querySelectorAll('#noteList details[open]')].map(el=>el.dataset.noteId));
     const groups=groupByCategory(state.notes);
     const rows=categorySections(groups,items=>items.map(note=>`
-      <article class="private-note-card clue-content">
-        <strong>${esc(note.title)}</strong>
-        ${note.text?`<p class="clue-note">${esc(note.text)}</p>`:''}
-        <div class="material-actions">
-          ${note.attachment?`<button class="btn" data-action="download-note-file" data-id="${esc(note.id)}">${uiText("Завантажити вкладення")}</button>
-            <span class="small muted private-note-filename">${esc(note.attachment.name)}</span>`:''}
+      <details class="private-note-card clue-content" data-note-id="${esc(note.id)}" ${expanded.has(note.id)?'open':''}>
+        <summary><strong>${esc(note.title)}</strong></summary>
+        <div class="private-note-body">
+          ${note.text?`<p class="clue-note">${esc(note.text)}</p>`:''}
+          <div class="material-actions">
+            ${note.attachment?`<button class="btn" data-action="download-note-file" data-id="${esc(note.id)}">${uiText("Завантажити вкладення")}</button>
+              <span class="small muted private-note-filename">${esc(note.attachment.name)}</span>`:''}
+          </div>
+          <div class="material-actions">
+            <button class="btn" data-action="edit-note" data-id="${esc(note.id)}">${uiText("Редагувати")}</button>
+            <button class="btn danger" data-action="delete-note" data-id="${esc(note.id)}">${uiText("Видалити")}</button>
+          </div>
         </div>
-        <div class="material-actions">
-          <button class="btn" data-action="edit-note" data-id="${esc(note.id)}">${uiText("Редагувати")}</button>
-          <button class="btn danger" data-action="delete-note" data-id="${esc(note.id)}">${uiText("Видалити")}</button>
-        </div>
-      </article>`).join(''));
-    openInterfaceModal(uiText("Мої нотатки"),`
-      ${categoryFilter('noteList',groups)}
-      <div id="noteList" class="categorized-materials">${rows||`<p class="muted small">${uiText("Поки нотаток немає.")}</p>`}</div>
-      <details class="note-entry" id="newPrivateNote"><summary>${uiText("Додати особисту нотатку")}</summary>
+      </details>`).join(''));
+    openInterfaceModal(uiText("Мої нотатки"),`<section class="private-notes-window">
+      <div class="private-notes-toolbar"><div>${categoryFilter('noteList',groups)}</div><button class="btn primary" type="button" data-new-note>${uiText("+ Додати нотатку")}</button></div>
+      <details class="note-entry" id="newPrivateNote" hidden><summary>${uiText("Додати особисту нотатку")}</summary>
         ${noteFields()}
-        <button class="btn primary" data-action="save-note">${uiText("Зберегти нотатку")}</button>
-      </details>`);
+        <div class="material-actions"><button class="btn" type="button" data-cancel-new-note>${uiText("Скасувати")}</button><button class="btn primary" data-action="save-note">${uiText("Зберегти нотатку")}</button></div>
+      </details>
+      <div id="noteList" class="categorized-materials">${rows||`<p class="muted small">${uiText("Поки нотаток немає.")}</p>`}</div></section>`);
     connectCategoryFilter('noteList');
+    document.querySelector('[data-new-note]').onclick=()=>{const form=$('#newPrivateNote');form.hidden=false;form.open=true;form.scrollIntoView?.({block:'start'});$('#noteTitle').focus();};
+    document.querySelector('[data-cancel-new-note]').onclick=()=>{const form=$('#newPrivateNote');form.open=false;form.hidden=true;document.querySelector('[data-new-note]').focus();};
   }
   function editPrivateNote(id){
     const note=state.notes.find(item=>item.id===id);

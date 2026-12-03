@@ -1,4 +1,4 @@
-import {createFeedbackView} from './admin-feedback.js?v=114';
+import {createFeedbackView} from './admin-feedback.js?v=115';
 import {createAdminEditor} from './admin-editor.js?v=101';
 const $=s=>document.querySelector(s);
 const labels={overview:'Огляд порталу',rooms:'Пригоди й кімнати',sheets:'Листи персонажів',content:'Наповнення сайту',accounts:'Акаунти та ролі',requests:'Запити на права ведучого',feedback:'Повідомлення та ідеї'};

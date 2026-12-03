@@ -177,6 +177,15 @@ async function rpc(ctx,name,a,request,env){
     await put(ctx,'game_character_sheets',{...sheet,assigned_user_id:a.target_user||null});await event(ctx,sheet.game_id,'character-sheet-assigned');return null;
   }
   const game=a.target_game;const m=access(ctx,game);
+  if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
+  if(name==='set_room_schedule'){
+    access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'UTC';
+    if(start!==null&&(typeof start!=='string'||start.length>40||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(start)||!Number.isFinite(Date.parse(start))))fail('Вкажи дату та час гри.');
+    if(start!==null&&new Date(start).toISOString().slice(0,19)!==start.slice(0,19))fail('Вкажи дату та час гри.');
+    if(typeof tz!=='string'||tz.length>80)fail('Перевір часовий пояс.');
+    try{new Intl.DateTimeFormat('uk-UA',{timeZone:tz}).format();}catch{fail('Перевір часовий пояс.');}
+    const result=await put(ctx,'room_schedule',{game_id:game,starts_at:start===null?null:new Date(start).toISOString(),time_zone:tz,updated_at:now()},game);await event(ctx,game,'schedule-updated');return result;
+  }
   if(name==='get_room_map')return (await raw(ctx,'room_map',game))[0]||null;
   if(name==='set_room_map'){
     access(ctx,game,true);const image=typeof a.image==='string'?a.image:'';const title=String(a.title||'Карта').trim();
