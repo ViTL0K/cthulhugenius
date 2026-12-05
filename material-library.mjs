@@ -132,6 +132,7 @@ export async function handleMaterialLibrary(request,ctx,url){
   if(current.length!==ids.length||ids.some(id=>!current.some(r=>r.id===id)))fail('Список змінився. Онови вкладку перед сортуванням.',409);
   const stamp=new Date().toISOString();await db.batch([...ids.map((id,i)=>db.prepare('UPDATE room_material_cards SET sort_order=?,revision=revision+1,updated_at=? WHERE id=? AND game_id=?').bind(i*10,stamp,id,game)),bump(db,game)]);return json({ok:true});
  }
+ if(request.method==='POST'&&tail==='import-json')return importMaterialJson(db,game,ctx.user.id,await request.json(),map);
  if(request.method==='POST'&&tail==='import-legacy')return importLegacy(db,game,ctx.user.id,map);
  const cardMatch=/^cards\/([a-f0-9-]{36})$/.exec(tail);
  if(request.method==='GET'&&cardMatch){const row=await getCard(db,game,cardMatch[1]);if(!row||!mayReadMaterial(map,row,ctx.user.id,keeper))fail('Картка недоступна.',404);return json({card:clean(row,keeper)});}
@@ -177,4 +178,43 @@ async function importLegacy(db,game,userId,map){
   statements.push(db.prepare("INSERT INTO room_material_cards(id,game_id,parent_id,kind,title,body,image,file_path,file_type,audience,targets,sort_order,created_by,created_at,updated_at,legacy_key) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),game,root,String(c.title).slice(0,100),String(c.body).slice(0,30000),validImage,c.file_path||'',c.file_type||'',c.audience,JSON.stringify(c.targets),i*10,userId,stamp,stamp,c.key));
  }
  await db.batch([...statements,bump(db,game)]);return json({ok:true,imported:cards.length,root});
+}
+
+export function parseMaterialImport(input){
+ if(input?.version!==1||input.type!=='cth-materials'||typeof input.packageId!=='string'||!/^[a-z0-9-]{1,60}$/.test(input.packageId)||!Array.isArray(input.cards)||!input.cards.length)fail('Перевір формат JSON матеріалів.');
+ const flat=[],keys=new Set();
+ function visit(nodes,parentKey=null,depth=0){
+  if(!Array.isArray(nodes)||depth>8)fail('Забагато рівнів вкладеності.');
+  for(const node of nodes){
+   if(!node||typeof node.key!=='string'||!/^[a-z0-9-]{1,80}$/.test(node.key)||keys.has(node.key))fail('Ключі карток мають бути унікальними.');
+   if(!['category','entry'].includes(node.kind)||typeof node.title!=='string'||!node.title.trim()||node.title.trim().length>100||typeof node.body!=='string'||node.body.length>30000||typeof (node.category??'')!=='string'||(node.category||'').length>60)fail('Перевір назву, опис і категорію картки.');
+   if(node.kind==='entry'&&node.children!==undefined)fail('Кінцева картка не може мати підкарток.');
+   if(node.audience!==undefined&&node.audience!=='hidden')fail('Пакет імпорту повинен бути прихованим від гравців.');
+   keys.add(node.key);flat.push({key:node.key,kind:node.kind,title:node.title.trim(),body:node.body,category:node.category||'',parentKey});
+   if(flat.length>100)fail('Максимум 100 карток за один імпорт.');
+   if(node.kind==='category')visit(node.children||[],node.key,depth+1);
+  }
+ }
+ visit(input.cards);return flat;
+}
+async function importMaterialJson(db,game,userId,input,map){
+ if(JSON.stringify(input).length>1000000)fail('JSON має бути до 1 МБ.');
+ const flat=parseMaterialImport(input),pending=[],resolved=new Map(),stamp=new Date().toISOString();let skipped=0;
+ const existing=(await db.prepare('SELECT id,parent_id,kind,legacy_key FROM room_material_cards WHERE game_id=?').bind(game).all()).results;
+ const orders=new Map();
+ for(const node of flat){
+  const key='json:'+input.packageId+':'+node.key,parent=node.parentKey?resolved.get(node.parentKey):null;
+  const previous=existing.find(row=>row.legacy_key===key);
+  if(previous){if(previous.kind!==node.kind||previous.parent_id!==parent)fail('Структура раніше імпортованої картки змінилася. Перевір пакет.');resolved.set(node.key,previous.id);skipped++;continue;}
+  const id=crypto.randomUUID();resolved.set(node.key,id);
+  const data={kind:node.kind,title:node.title,body:node.body,category:node.category,parent_id:parent,audience:'hidden',targets:[],blocks:node.kind==='entry'?[{type:'text',text:node.body}]:[]};
+  const card=await validate(db,game,data,null,map);map.set(id,{id,...card});
+  if(!orders.has(parent)){const row=await db.prepare('SELECT MAX(sort_order) AS last FROM room_material_cards WHERE game_id=? AND parent_id IS ?').bind(game,parent).first();orders.set(parent,(row?.last??-10)+10);}
+  const order=orders.get(parent);orders.set(parent,order+10);
+  const cols=['id','game_id','parent_id',...fields,'sort_order','created_by','created_at','updated_at','legacy_key'];
+  const values=[id,game,parent,...fields.map(f=>card[f]),order,userId,stamp,stamp,key];
+  pending.push(db.prepare('INSERT INTO room_material_cards('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').bind(...values),...contentChanges(db,id,1,data));
+ }
+ if(pending.length)await db.batch([...pending,bump(db,game)]);
+ return json({ok:true,added:flat.length-skipped,skipped,total:flat.length});
 }
