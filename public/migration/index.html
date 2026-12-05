@@ -2837,15 +2837,78 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
         </div>
       </details>`).join(''));
     openInterfaceModal(uiText("Мої нотатки"),`<section class="private-notes-window">
-      <div class="private-notes-toolbar"><div>${categoryFilter('noteList',groups)}</div><button class="btn primary" type="button" data-new-note>${uiText("+ Додати нотатку")}</button></div>
+      <div class="private-notes-toolbar"><div>${categoryFilter('noteList',groups)}</div><button class="btn" type="button" data-import-notes>${uiText("Імпортувати JSON")}</button><input type="file" data-notes-json hidden accept=".json,application/json"><button class="btn primary" type="button" data-new-note>${uiText("+ Додати нотатку")}</button></div>
       <details class="note-entry" id="newPrivateNote" hidden><summary>${uiText("Додати особисту нотатку")}</summary>
         ${noteFields()}
         <div class="material-actions"><button class="btn" type="button" data-cancel-new-note>${uiText("Скасувати")}</button><button class="btn primary" data-action="save-note">${uiText("Зберегти нотатку")}</button></div>
       </details>
       <div id="noteList" class="categorized-materials">${rows||`<p class="muted small">${uiText("Поки нотаток немає.")}</p>`}</div></section>`);
     connectCategoryFilter('noteList');
+    document.querySelector('[data-import-notes]').onclick=()=>document.querySelector('[data-notes-json]').click();
+    document.querySelector('[data-notes-json]').onchange=event=>previewPrivateNotesImport(event.target.files[0]);
     document.querySelector('[data-new-note]').onclick=()=>{const form=$('#newPrivateNote');form.hidden=false;form.open=true;form.scrollIntoView?.({block:'start'});$('#noteTitle').focus();};
     document.querySelector('[data-cancel-new-note]').onclick=()=>{const form=$('#newPrivateNote');form.open=false;form.hidden=true;document.querySelector('[data-new-note]').focus();};
+  }
+  let privateNotesImportBusy=false;
+  function validatePrivateNotesImport(value){
+    const list=Array.isArray(value)?value:value?.version===1?value.notes:null;
+    if(!Array.isArray(list)||!list.length||list.length>100)throw Error('Обери JSON зі списком від 1 до 100 нотаток.');
+    const seen=new Set();
+    return list.map((item,index)=>{
+      if(!item||typeof item.title!=='string'||typeof item.text!=='string'||(item.category!==undefined&&typeof item.category!=='string'))throw Error('Неправильний формат нотатки №'+(index+1)+'.');
+      const note={title:item.title.trim(),category:(item.category||'').trim(),text:item.text.trim()};
+      if(!note.title||note.title.length>100||!note.text||note.text.length>50000||note.category.length>60)throw Error('Перевір назву, категорію та текст нотатки №'+(index+1)+'.');
+      const key=JSON.stringify([note.category,note.title]);
+      if(seen.has(key))throw Error('Повтор у файлі: '+note.title);seen.add(key);return note;
+    });
+  }
+  function privateNoteImportDuplicate(note,existing){return existing.some(row=>row.title===note.title&&(row.category||'')===note.category);}
+  async function previewPrivateNotesImport(file){
+    if(!file||!canUseRoomNotes()||privateNotesImportBusy)return;
+    const {gameId,userId}=state;
+    try{
+      if(file.size>1000000)throw Error('Розмір JSON має бути до 1 МБ.');
+      const imported=validatePrivateNotesImport(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
+      if(gameId!==state.gameId||userId!==state.userId||!canUseRoomNotes())return;
+      const {data,error}=await supabase.from('private_notes').select('*').eq('game_id',gameId).eq('user_id',userId);
+      if(error)throw error;
+      if(gameId!==state.gameId||userId!==state.userId||!canUseRoomNotes())return;
+      const existing=(data||[]).map(noteFromRow),count=imported.filter(n=>!privateNoteImportDuplicate(n,existing)).length;
+      const gameName=state.games.find(g=>g.id===gameId)?.title||'Поточна гра';
+      openInterfaceModal(uiText('Імпорт нотаток'),`<p><strong>${esc(gameName)}</strong></p><p>Нових: ${count}. Уже наявних: ${imported.length-count}.</p><p>Наявні нотатки залишаться без змін.</p>${imported.map(note=>`<details class="private-note-card"><summary>${esc(note.category||'Без категорії')} · ${esc(note.title)}${privateNoteImportDuplicate(note,existing)?' (уже є)':''}</summary><p class="clue-note">${esc(note.text)}</p></details>`).join('')}<p data-import-status role="status"></p>`,
+        `<button class="btn" data-action="notes">${uiText('Скасувати')}</button><button class="btn primary" data-confirm-notes-import ${count?'':'disabled'}>Додати ${count} нотаток</button>`);
+      document.querySelector('[data-confirm-notes-import]').onclick=event=>importPrivateNotes(imported,gameId,userId,event.currentTarget);
+    }catch(error){toast('Імпорт: '+(error.message||'Не вдалося прочитати файл.'));}
+  }
+  async function importPrivateNotes(imported,gameId,userId,button){
+    if(privateNotesImportBusy)return;
+    privateNotesImportBusy=true;button.disabled=true;let added=0,skipped=0;
+    const status=document.querySelector('[data-import-status]');
+    const check=()=>{if(gameId!==state.gameId||userId!==state.userId||!canUseRoomNotes())throw Error('Кімнату або акаунт змінено. Імпорт зупинено.');};
+    try{
+      check();
+      const {data,error}=await supabase.from('private_notes').select('*').eq('game_id',gameId).eq('user_id',userId);
+      if(error)throw error;check();const existing=(data||[]).map(noteFromRow);
+      for(const note of imported){
+        check();if(privateNoteImportDuplicate(note,existing)){skipped++;continue;}
+        // Stable IDs also prevent duplicates after interrupted requests or parallel imports.
+        const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['notes-import-v1',gameId,userId,note.category,note.title]))));
+        bytes[6]=(bytes[6]&15)|80;bytes[8]=(bytes[8]&63)|128;
+        const h=Array.from(bytes.slice(0,16),b=>b.toString(16).padStart(2,'0')).join('');
+        const id=h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+        if(existing.some(n=>n.id===id)){skipped++;continue;}check();
+        const {data:saved,error:saveError}=await supabase.from('private_notes').insert({id,game_id:gameId,user_id:userId,title:note.title,body:noteBody(note),updated_at:new Date().toISOString()}).select().single();
+        if(saveError)throw saveError;if(!saved)throw Error('Сервер не підтвердив збереження.');
+        existing.push(noteFromRow(saved));added++;if(status?.isConnected)status.textContent='Додано: '+added+'. Пропущено: '+skipped+'.';
+      }
+      check();const {data:verified,error:verifyError}=await supabase.from('private_notes').select('*').eq('game_id',gameId).eq('user_id',userId);
+      if(verifyError)throw verifyError;check();state.notes=(verified||[]).map(noteFromRow);
+      if(imported.some(note=>!privateNoteImportDuplicate(note,state.notes)))throw Error('Не всі записи підтверджено. Повтори імпорт.');
+      $('#noteCount').textContent=state.notes.length;notes();toast('Імпорт завершено. Додано: '+added+'. Пропущено: '+skipped+'.');
+    }catch(error){
+      const message='Імпорт зупинено. Додано: '+added+'. '+(error.message||'Помилка збереження.')+' Повторний імпорт пропустить збережені записи.';
+      if(status?.isConnected)status.textContent=message;toast(message);
+    }finally{privateNotesImportBusy=false;if(button.isConnected)button.disabled=false;}
   }
   function editPrivateNote(id){
     const note=state.notes.find(item=>item.id===id);
