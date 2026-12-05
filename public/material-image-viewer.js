@@ -42,7 +42,10 @@
   viewport.addEventListener('pointermove',event=>{if(!drag)return;viewport.scrollLeft=Math.max(0,drag.left-(event.clientX-drag.x));viewport.scrollTop=Math.max(0,drag.top-(event.clientY-drag.y));});
   for(const event of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(event,()=>{drag=null;viewport.classList.remove('dragging');});
   viewer.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();viewer.close();}else if(event.key==='+'||event.key==='='){event.preventDefault();zoom(scale*1.25);}else if(event.key==='-'){event.preventDefault();zoom(scale/1.25);}else if(event.key==='0'){event.preventDefault();fit();}});
-  const resize=()=>{if(fitMode)fit();else zoom(scale);};window.addEventListener?.('resize',resize);
+  // Scrollbars can resize the content box during zoom. Only a real viewport
+  // border-box resize should refit/recenter; otherwise pan/zoom must stay still.
+  let lastWidth=viewport.offsetWidth||viewport.clientWidth,lastHeight=viewport.offsetHeight||viewport.clientHeight;
+  const resize=()=>{const width=viewport.offsetWidth||viewport.clientWidth,height=viewport.offsetHeight||viewport.clientHeight;if(width===lastWidth&&height===lastHeight)return;lastWidth=width;lastHeight=height;if(fitMode)fit();else zoom(scale);};window.addEventListener?.('resize',resize);
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;observer?.observe(viewport);
   function cleanup(){window.removeEventListener?.('resize',resize);observer?.disconnect();if(document.fullscreenElement===viewer)void document.exitFullscreen?.().catch(()=>{});viewer.remove();if(active===viewer)active=null;if(previousFocus?.isConnected)previousFocus.focus();}
   viewer.addEventListener('close',cleanup);
