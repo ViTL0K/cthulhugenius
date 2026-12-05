@@ -5,14 +5,15 @@ import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
 const source=readFileSync(new URL('../public/material-image-viewer.js',import.meta.url),'utf8');
 function screen(fail=false){
- const {window,document}=parseHTML('<html><body></body></html>');let width=800;const events=new Map();
+ const {window,document}=parseHTML('<html><body></body></html>');let width=800,observerCallback;const events=new Map();
  const fakeWindow={addEventListener:(type,fn)=>events.set(type,fn),removeEventListener:(type,fn)=>{if(events.get(type)===fn)events.delete(type);}};
  window.HTMLElement.prototype.showModal=function(){this.open=true;this.setAttribute('open','');};window.HTMLElement.prototype.close=function(){if(!this.open)return;this.open=false;this.removeAttribute('open');this.dispatchEvent(new window.Event('close'));};
  const create=document.createElement.bind(document);document.createElement=tag=>{const node=create(tag);if(tag==='div'){Object.defineProperty(node,'clientWidth',{get:()=>width});Object.defineProperty(node,'clientHeight',{get:()=>600});node.scrollLeft=node.scrollTop=0;node.getBoundingClientRect=()=>({left:0,top:0});}return node;};
  class Image{constructor(){this.naturalWidth=1600;this.naturalHeight=1200;}async decode(){if(fail)throw Error('bad image');}}
- vm.runInNewContext(source,{window:fakeWindow,document,Image});
+ class ResizeObserver{constructor(callback){observerCallback=callback;}observe(){}disconnect(){observerCallback=null;}}
+ vm.runInNewContext(source,{window:fakeWindow,document,Image,ResizeObserver});
  const event=(target,name,fields={})=>{const e=Object.assign(new window.Event(name,{cancelable:true}),fields);target.dispatchEvent(e);return e;};
- return {document,window:fakeWindow,events,event,resize:next=>{width=next;events.get('resize')?.();}};
+ return {document,window:fakeWindow,events,event,notifyResize:()=>observerCallback?.(),resize:next=>{width=next;events.get('resize')?.();}};
 }
 test('image viewer supports fit, real-size zoom, wheel anchoring, panning and complete cleanup',async()=>{
  const ui=screen(),viewer=await ui.window.openMaterialImage({src:'data:image/png;base64,fixture',title:'Мапа'});assert.equal(viewer.open,true);assert.equal(viewer.getAttribute('aria-label'),'Зображення: Мапа');
@@ -36,4 +37,13 @@ test('room map is a closable non-modal overlay inside the central stage and leav
 
 test('map editing action is optional and calls its keeper callback',async()=>{
  const ui=screen();let edits=0;const viewer=await ui.window.openMaterialImage({src:'map',onEdit:()=>edits++});viewer.querySelector('[aria-label="Редагувати карту"]').click();assert.equal(edits,1);viewer.close();const player=await ui.window.openMaterialImage({src:'map'});assert.equal(player.querySelector('[aria-label="Редагувати карту"]'),null);player.close();
+});
+
+test('resize notifications from scrollbars do not recenter a zoomed and panned photo',async()=>{
+ const ui=screen(),viewer=await ui.window.openMaterialImage({src:'fixture'}),viewport=viewer.querySelector('.material-image-viewport');
+ Object.defineProperty(viewport,'offsetWidth',{value:800});Object.defineProperty(viewport,'offsetHeight',{value:600});
+ viewer.querySelector('[aria-label="Масштаб 100%"]') .click();
+ viewport.scrollLeft=137;viewport.scrollTop=92;const picture=viewer.querySelector('img'),width=picture.style.width;
+ for(let i=0;i<20;i++){ui.resize(i%2?800:785);ui.notifyResize();}
+ assert.equal(viewport.scrollLeft,137);assert.equal(viewport.scrollTop,92);assert.equal(picture.style.width,width);assert.equal(viewer.querySelector('output').textContent,'100%');viewer.close();
 });
