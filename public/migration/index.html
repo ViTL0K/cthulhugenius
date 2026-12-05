@@ -864,7 +864,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       ? `<span class="role roster-character" title="${esc(name)}">${esc(name)}</span>`
       : `<span class="role">${uiText("Гравець")}</span>`;
   }
-  function onlineIds(){const presence=state.roomSub?.presenceState?.()||{};return new Set(Object.values(presence).flat().filter(x=>x?.active).map(x=>x.user_id))}function renderPresence(){const online=onlineIds();$$('#playersList [data-user-id]').forEach(row=>{const active=online.has(row.dataset.userId),dot=row.querySelector('.status');dot?.classList.toggle('online',active);if(dot)dot.title=active?'У мережі':'Офлайн'});const keeper=state.members.find(m=>m.role==='keeper');if(keeper){$('#keeperStatus').classList.toggle('online',online.has(keeper.user_id));$('#keeperStatus').title=online.has(keeper.user_id)?'У мережі':'Офлайн'}}function players(){void roomSchedule.refresh();void roomExtras.refreshProfiles();void refreshSheetAvatars();for(const m of state.members){const profile=state.scenes[0]?.participants?.[m.user_id];if(profile?.name&&!readJSON('cth-room-self-names:'+state.gameId,{})[m.user_id])m.display_name=profile.name;}const names=state.cloud?state.members.filter(m=>m.role==='player').map(m=>m.display_name):demoNames(),online=onlineIds(),list=$('#playersList');list.innerHTML=state.members.filter(m=>m.role==='player').map(m=>`<div class="person ${m.display_name===state.name?'active':''}" data-user-id="${esc(m.user_id)}"><button class="avatar" data-action="view-participant" data-user-id="${esc(m.user_id)}" title="Відкрити персонажа">${participantAvatar(m)}</button><span><button class="participant-name" data-action="view-participant" data-user-id="${esc(m.user_id)}">${esc(m.display_name)}</button>${rosterCharacterLabel(m.user_id)}</span><i class="status ${online.has(m.user_id)?'online':''}" title="${online.has(m.user_id)?'У мережі':'Офлайн'}"></i></div>`).join('');$('#playerCount').textContent=names.length;const keeper=state.members.find(m=>m.role==='keeper');if(keeper){$('#keeperName').innerHTML='<button class="participant-name" data-action="view-participant" data-user-id="'+esc(keeper.user_id)+'">'+esc(keeper.display_name)+'</button><span class="role">'+uiText('Ведучий')+'</span>';const avatar=$('#keeperName').previousElementSibling;avatar.innerHTML=participantAvatar(keeper);avatar.dataset.action='view-participant';avatar.dataset.userId=keeper.user_id;avatar.setAttribute('role','button');avatar.tabIndex=0;$('#keeperStatus').classList.toggle('online',online.has(keeper.user_id));$('#keeperStatus').title=online.has(keeper.user_id)?'У мережі':'Офлайн'}renderRecipient();renderRoomRole();renderRollHistory();$('#noteCount').textContent=state.notes.length;}
+  function onlineIds(){const presence=state.roomSub?.presenceState?.()||{};return new Set(Object.values(presence).flat().filter(x=>x?.active).map(x=>x.user_id))}function renderPresence(){const online=onlineIds();$$('#playersList [data-user-id]').forEach(row=>{const active=online.has(row.dataset.userId),dot=row.querySelector('.status');dot?.classList.toggle('online',active);if(dot)dot.title=active?'У мережі':'Офлайн'});const keeper=state.members.find(m=>m.role==='keeper');if(keeper){$('#keeperStatus').classList.toggle('online',online.has(keeper.user_id));$('#keeperStatus').title=online.has(keeper.user_id)?'У мережі':'Офлайн'}}function players(){void roomSchedule.refresh();void roomExtras.refreshProfiles();void refreshSheetAvatars();const names=state.cloud?state.members.filter(m=>m.role==='player').map(m=>m.display_name):demoNames(),online=onlineIds(),list=$('#playersList');list.innerHTML=state.members.filter(m=>m.role==='player').map(m=>`<div class="person ${m.display_name===state.name?'active':''}" data-user-id="${esc(m.user_id)}"><button class="avatar" data-action="view-participant" data-user-id="${esc(m.user_id)}" title="Відкрити персонажа">${participantAvatar(m)}</button><span><button class="participant-name" data-action="view-participant" data-user-id="${esc(m.user_id)}">${esc(m.display_name)}</button>${rosterCharacterLabel(m.user_id)}</span><i class="status ${online.has(m.user_id)?'online':''}" title="${online.has(m.user_id)?'У мережі':'Офлайн'}"></i></div>`).join('');$('#playerCount').textContent=names.length;const keeper=state.members.find(m=>m.role==='keeper');if(keeper){$('#keeperName').innerHTML='<button class="participant-name" data-action="view-participant" data-user-id="'+esc(keeper.user_id)+'">'+esc(keeper.display_name)+'</button><span class="role">'+uiText('Ведучий')+'</span>';const avatar=$('#keeperName').previousElementSibling;avatar.innerHTML=participantAvatar(keeper);avatar.dataset.action='view-participant';avatar.dataset.userId=keeper.user_id;avatar.setAttribute('role','button');avatar.tabIndex=0;$('#keeperStatus').classList.toggle('online',online.has(keeper.user_id));$('#keeperStatus').title=online.has(keeper.user_id)?'У мережі':'Офлайн'}renderRecipient();renderRoomRole();renderRollHistory();$('#noteCount').textContent=state.notes.length;}
   let avatarRefreshAt=0,avatarRefreshBusy=false,avatarRoom=null;
   function roomAvatars(){
     if(!avatarRoom||avatarRoom.gameId!==state.gameId||avatarRoom.viewer!==state.userId){
@@ -2602,22 +2602,20 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   }
   async function loadRoomSettingsNames(gameId,list){
     const projection=characterNameProjection;
-    const [prepared,personal,accounts]=await Promise.all([
+    const [prepared,personal]=await Promise.all([
       supabase.from('game_character_sheets').select('assigned_user_id,character_name,'+projection).eq('game_id',gameId).not('assigned_user_id','is',null),
-      supabase.from('investigator_sheets').select('user_id,'+projection).eq('game_id',gameId),
-      supabase.rpc('keeper_room_account_names',{target_game:gameId})
+      supabase.from('investigator_sheets').select('user_id,'+projection).eq('game_id',gameId)
     ]);
     if(!list.isConnected||!modal.open||state.gameId!==gameId||state.role!=='keeper')return;
     const assignedByPlayer=new Map((prepared.data||[]).map(row=>[row.assigned_user_id,row]));
     const personalByPlayer=new Map((personal.data||[]).map(row=>[row.user_id,row]));
-    const accountsByPlayer=new Map((accounts.data||[]).map(row=>[row.user_id,row.account_name]));
     for(const row of list.querySelectorAll('[data-settings-player]')){
       const id=row.dataset.settingsPlayer;
       const assigned=assignedByPlayer.get(id);
       const own=personalByPlayer.get(id);
       const hero=playerCharacterName(assigned,own)||uiText("Персонаж без імені");
       row.querySelector('[data-character-name]').textContent=hero;
-      const name=accountsByPlayer.get(id);
+      const name=state.members.find(member=>member.user_id===id)?.display_name;
       if(name)row.querySelector('[data-account-name]').textContent=name;
     }
   }
