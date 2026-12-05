@@ -124,10 +124,10 @@ dialog.material-image-viewer[open]{display:flex;flex-direction:column}
 .material-image-controls output{min-width:54px;text-align:center;font:14px system-ui,sans-serif}
 .material-image-controls input[type=range]{width:130px;margin:0;padding:0;accent-color:#d9b566}
 .material-image-controls .material-image-close{font-size:25px}
-.material-image-viewport{position:relative;flex:1;min-height:0;min-width:0;overflow:auto;touch-action:none;cursor:grab;overscroll-behavior:contain}
+.material-image-viewport{position:relative;flex:1;min-height:0;min-width:0;overflow:scroll;scrollbar-gutter:stable;overflow-anchor:none;scroll-behavior:auto;touch-action:none;cursor:grab;overscroll-behavior:contain}
 .material-image-viewport.dragging{cursor:grabbing}
 .material-image-surface{position:relative;min-width:100%;min-height:100%}
-.material-image-surface>img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;max-width:none!important;max-height:none!important;margin:0;border:0;object-fit:contain;user-select:none;pointer-events:none}
+.material-image-surface>img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;max-width:none!important;max-height:none!important;margin:0;border:0;object-fit:contain;user-select:none;pointer-events:none;transition:none!important}
 .material-image-status{position:absolute;bottom:16px;left:16px;margin:0;padding:8px 12px;border-radius:6px;background:#172029e8;color:#f1ecdf;font:13px system-ui,sans-serif;pointer-events:none}
 .material-image-status:empty{display:none}
 @media(max-width:700px){.material-image-toolbar{flex-wrap:wrap;padding:9px;gap:8px}.material-image-toolbar>strong{max-width:100%;flex:1 1 100%}.material-image-controls{justify-content:flex-start;gap:6px;width:100%}.material-image-controls input[type=range]{flex:1;min-width:70px}.material-image-controls .btn{padding:6px 9px;min-width:38px;min-height:38px}}
