@@ -179,7 +179,7 @@ async function rpc(ctx,name,a,request,env){
   const game=a.target_game;const m=access(ctx,game);
   if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
   if(name==='set_room_schedule'){
-    access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'UTC';
+    access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'Europe/Kyiv';
     if(start!==null&&(typeof start!=='string'||start.length>40||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(start)||!Number.isFinite(Date.parse(start))))fail('Вкажи дату та час гри.');
     if(start!==null&&new Date(start).toISOString().slice(0,19)!==start.slice(0,19))fail('Вкажи дату та час гри.');
     if(typeof tz!=='string'||tz.length>80)fail('Перевір часовий пояс.');
@@ -192,7 +192,24 @@ async function rpc(ctx,name,a,request,env){
     if(title.length>100||image.length>950000||image&&!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))fail('Перевір назву та зображення карти.');
     const result=await put(ctx,'room_map',{game_id:game,title,image,updated_at:now()},game);await event(ctx,game,'room-map-updated');return result;
   }
-  if(name==='get_room_profiles')return raw(ctx,'room_profiles',game);
+  if(name==='get_room_profiles'){
+    const profiles=await raw(ctx,'room_profiles',game);
+    const members=(await ctx.db.prepare('SELECT user_id,role FROM game_members WHERE game_id=?').bind(game).all()).results;
+    const prepared=await raw(ctx,'game_character_sheets',game),personal=await raw(ctx,'investigator_sheets',game);
+    const fields=['Backstory','Текстовое поле 271','Текстовое поле 275','Текстовое поле 277'];
+    return members.flatMap(member=>{
+      const profile=profiles.find(row=>row.user_id===member.user_id);
+      if(member.role!=='player')return profile?[profile]:[];
+      const assigned=prepared.find(row=>row.assigned_user_id===member.user_id)?.sheet;
+      const own=personal.find(row=>row.user_id===member.user_id)?.sheet;
+      if(!assigned&&!own)return profile?[profile]:[];
+      const sheet=assigned||own;
+      const photo=sheet.Portrait;
+      const portrait=typeof photo==='string'&&(/^(data:image\/(png|jpeg|webp);base64,|https:\/\/)/.test(photo))?photo:'';
+      return [{user_id:member.user_id,portrait,zoom:Number(sheet.PortraitZoom)||1,x:Number(sheet.PortraitX)||0,y:Number(sheet.PortraitY)||0,
+        bio:fields.map(key=>String(assigned?.[key]||own?.[key]||'').trim().slice(0,12000))}];
+    });
+  }
   if(name==='set_my_room_portrait'){
     access(ctx,game,true);const portrait=a.portrait;
     if(typeof portrait!=='string'||portrait.length>300000||portrait&&!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(portrait))fail('Перевір зображення профілю.');
