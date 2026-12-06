@@ -1,3 +1,4 @@
+import {databaseErrorCode,databaseRecovery} from './database-errors.mjs';
 import { accountRole } from './site-account.mjs';
 const callbackPath = '/api/migration/auth/google/callback';
 const landingPath = '/migration/';
@@ -62,12 +63,13 @@ async function startSignIn(env) {
 
 function diagnostic(stage, code) {
   return Response.json(
-    { error: 'Не вдалося завершити вхід.', stage, ...(code?{code}:{}) },
+    { error: 'Не вдалося завершити вхід.', stage, ...(code?{code,...databaseRecovery(code)}:{}) },
     { status: 503, headers: { ...noStore, 'Set-Cookie': cookie(flowCookie, '', 0) } },
   );
 }
 
 function signInFailureCode(error){
+  const databaseCode=databaseErrorCode(error);if(databaseCode)return databaseCode;
   if(error?.code==='ACCOUNT_IDENTITY_AMBIGUOUS')return error.code;
   const message=String(error?.message||'')+' '+String(error?.cause?.message||'');
   if(/ON CONFLICT clause does not match/i.test(message))return 'ACCOUNT_SCHEMA_CONFLICT';

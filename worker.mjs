@@ -1,3 +1,4 @@
+import {databaseErrorCode,databaseRecovery,safeDatabaseDetail} from './database-errors.mjs';
 import { handleGoogleAuth } from './google-auth.mjs';
 import { handleRooms } from './rooms.mjs';
 import { handleMigration } from './migration-store.mjs';
@@ -5,7 +6,13 @@ import { handleMigration } from './migration-store.mjs';
 export default {
   fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/api/site-version') return Response.json({version:env.CF_VERSION_METADATA?.id||'2026-12-06-portal-122'},{headers:{'Cache-Control':'no-store'}});
+    if(url.pathname==='/api/site-health'&&['GET','HEAD'].includes(request.method))return (async()=>{
+      const headers={'Cache-Control':'no-store'};
+      if(!env.DB||typeof env.DB.prepare!=='function')return Response.json({ok:false,component:'database',code:'DATABASE_BINDING_MISSING'},{status:503,headers});
+      try{await env.DB.prepare('SELECT 1 AS ok').first();return Response.json({ok:true,component:'database'},{headers});}
+      catch(error){const code=databaseErrorCode(error)||'DATABASE_ERROR';return Response.json({ok:false,component:'database',code,...databaseRecovery(code),...(code==='DATABASE_ERROR'?{detail:safeDatabaseDetail(error)}:{})},{status:503,headers});}
+    })();
+    if (url.pathname === '/api/site-version') return Response.json({version:env.CF_VERSION_METADATA?.id||'2026-12-06-portal-123'},{headers:{'Cache-Control':'no-store'}});
     if (url.pathname.startsWith('/api/migration/auth/')) return handleGoogleAuth(request, env);
     if (url.pathname === '/api/migration/rooms' || url.pathname.startsWith('/api/migration/rooms/')) {
       return handleRooms(request, env.DB, url, env);

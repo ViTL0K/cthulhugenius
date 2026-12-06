@@ -1,3 +1,4 @@
+import {databaseErrorCode,databaseRecovery,safeDatabaseDetail} from './database-errors.mjs';
 import { saveAccountName } from './account-profile.mjs';
 import { normalizeAudioCommand } from './room-audio-state.mjs';
 import { handleMaterialLibrary, libraryFileAccess, ensureMaterialLibrary } from './material-library.mjs';
@@ -418,5 +419,5 @@ export async function handleMigration(request,env){
     }
     if(url.pathname==='/api/migration/source-download'){admin(ctx);return Response.redirect('https://github.com/ViTL0K/cthulhugenius/archive/refs/heads/main.zip',302);}
     return json({error:'Сторінку не знайдено.'},404);
-  }catch(e){const message=e.status?e.message:'Не вдалося виконати запит. Спробуй ще раз.';return json({data:null,error:new URL(request.url).pathname==='/api/migration/bridge'?{message}:message},e.status||503);}
+  }catch(e){const path=new URL(request.url).pathname,message=e.status?e.message:'Не вдалося виконати запит. Спробуй ще раз.';const code=databaseErrorCode(e)||'DATABASE_ERROR';const diagnostic=path==='/api/migration/entry'?{code,...databaseRecovery(code),...(code==='DATABASE_ERROR'?{detail:safeDatabaseDetail(e)}:{})}:{};return json({data:null,error:path==='/api/migration/bridge'?{message}:message,...diagnostic},e.status||503);}
 }
