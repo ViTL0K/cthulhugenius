@@ -4,14 +4,36 @@
   const t=key=>translate(key),make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
   let scope='',schedule=null,loadedAt=0,busy=false,paint='';
   const key=()=>state.gameId+':'+state.userId;
-  const zone=()=>schedule?.time_zone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+  const zone=()=> 'Europe/Kyiv';
+  const localZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||zone();
+  function wallTime(time){
+   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone(),year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(time);
+   const p=Object.fromEntries(parts.map(part=>[part.type,part.value]));return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  }
+  function fromKyiv(value){
+   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return NaN;
+   const target=Date.parse(value+'Z');if(!Number.isFinite(target))return NaN;
+   // Match the Kyiv wall clock using actual offsets on this date, including DST.
+   const candidates=new Set();
+   for(const delta of [-86400000,0,86400000]){
+    const sample=target+delta,offset=Date.parse(wallTime(sample)+'Z')-sample;
+    const candidate=target-offset;if(wallTime(candidate)===value)candidates.add(candidate);
+   }
+   // A nonexistent or repeated clock time needs an unambiguous choice by the keeper.
+   return candidates.size===1?[...candidates][0]:NaN;
+  }
   const dateKey=(time,tz)=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(time);
   function render(){
    const keeper=state.role==='keeper',start=Date.parse(schedule?.starts_at),current=now(),lang=document.documentElement.lang||'uk';let text='',live=false;
    if(Number.isFinite(start)){
     const sameDay=dateKey(start,zone())===dateKey(current,zone());
     if(current>=start&&sameDay){text='✦ '+t('Гра сьогодні!');live=true;}
-    else if(current<start){text=t('Наступна гра')+': '+new Intl.DateTimeFormat({uk:'uk-UA',ru:'ru-RU',en:'en-GB'}[lang]||'uk-UA',{dateStyle:'short',timeStyle:'short',timeZone:zone()}).format(start)+' · '+zone();}
+    else if(current<start){
+     const locale={uk:'uk-UA',ru:'ru-RU',en:'en-GB'}[lang]||'uk-UA';
+     const format=tz=>new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short',timeZone:tz}).format(start);
+     const kyiv=format(zone()),local=format(localZone());
+     text=t('Наступна гра')+': '+(localZone()===zone()?kyiv+' · '+t('Київський час'):local+' · '+t('Ваш час')+' ('+kyiv+' '+t('за Києвом')+')');
+    }
    }
    if(!text&&keeper)text=t('Призначити наступну гру');
    const signature=JSON.stringify([text,keeper,live]);if(paint===signature)return;paint=signature;root.replaceChildren();root.hidden=!text;root.classList.toggle('game-today',live);
@@ -27,10 +49,10 @@
    if(state.role!=='keeper'||!state.gameId||!isActive())return;const game=state.gameId,user=state.userId;let row;
    try{row=await rpc('get_room_schedule',{target_game:game});}catch(error){toast(error.message);return;}if(state.gameId!==game||state.userId!==user||state.role!=='keeper'||!isActive())return;
    openModal(t('Наступна гра'),'<form id="nextGameForm" class="next-game-form"></form>');const form=document.querySelector('#nextGameForm');const input=make('input');input.type='datetime-local';input.required=true;input.setAttribute('aria-label',t('Дата та час гри'));
-   const previous=Date.parse(row?.starts_at);if(Number.isFinite(previous)){const local=new Date(previous);local.setMinutes(local.getMinutes()-local.getTimezoneOffset());input.value=local.toISOString().slice(0,16);}
-   const label=make('label',t('Дата та час гри'));label.append(input);const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';const hint=make('small',t('Часовий пояс')+': '+timezone),status=make('p','');status.setAttribute('role','status');const actions=make('div');actions.className='room-extras-actions';let saving=false;
+   const previous=Date.parse(row?.starts_at);if(Number.isFinite(previous)){input.value=wallTime(previous);}
+   const label=make('label',t('Дата та час гри'));label.append(input);const timezone=zone();const hint=make('small',t('Часовий пояс')+': '+timezone),status=make('p','');status.setAttribute('role','status');const actions=make('div');actions.className='room-extras-actions';let saving=false;
    async function save(clear=false){
-    if(saving||state.gameId!==game||state.userId!==user||state.role!=='keeper'||!isActive())return;const selected=Date.parse(input.value);if(!clear&&!Number.isFinite(selected)){status.textContent=t('Вкажи дату та час гри.');return;}saving=true;for(const b of actions.querySelectorAll('button'))b.disabled=true;
+    if(saving||state.gameId!==game||state.userId!==user||state.role!=='keeper'||!isActive())return;const selected=fromKyiv(input.value);if(!clear&&!Number.isFinite(selected)){status.textContent=t('Вкажи однозначні дату та час за Києвом. Час переходу на літній або зимовий час недоступний.');return;}saving=true;for(const b of actions.querySelectorAll('button'))b.disabled=true;
     try{const saved=await rpc('set_room_schedule',{target_game:game,starts_at:clear?null:new Date(selected).toISOString(),time_zone:timezone});if(state.gameId!==game||state.userId!==user)return;schedule=saved;scope=key();loadedAt=now();render();form.closest('dialog')?.close();}catch(error){status.textContent=error.message;}finally{saving=false;for(const b of actions.querySelectorAll('button'))b.disabled=false;}
    }
    const submit=make('button',t('Зберегти'));submit.type='submit';submit.className='btn primary';actions.append(submit);if(row?.starts_at){const clear=make('button',t('Скинути дату гри'));clear.type='button';clear.className='btn';clear.addEventListener('click',()=>void save(true));actions.append(clear);}form.append(label,hint,status,actions);form.addEventListener('submit',event=>{event.preventDefault();void save();});input.focus();
