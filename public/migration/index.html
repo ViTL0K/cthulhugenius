@@ -1038,7 +1038,9 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   function showBio(member,bio,loading=false){
     const sections=publicBioLabels.map((label,i)=>bio?.[i]?.trim()?`<section><h3>${uiText(label)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(bio[i])}</p></section>`:'').join('');
     const message=loading?'Завантажуємо передісторію…':'Для цього персонажа ще немає доступної передісторії.';
-    const avatar='<div style="display:flex;justify-content:center;margin-bottom:20px"><span class="avatar" data-bio-avatar style="display:flex;align-items:center;justify-content:center;width:112px;height:112px;border-radius:50%;overflow:hidden;flex-shrink:0">'+participantAvatar(member)+'</span></div>';
+    const photo=avatarProfile(member.user_id).portrait;
+    const canView=typeof photo==='string'&&(photo.startsWith('data:image/')||photo.startsWith('https://'));
+    const avatar='<div style="display:flex;justify-content:center;margin-bottom:20px"><button type="button" class="avatar" data-bio-avatar '+(canView?'':'disabled ')+'aria-label="'+esc(uiText('Повний розмір')+' · '+member.display_name)+'" title="'+esc(uiText('Повний розмір'))+'" style="display:flex;align-items:center;justify-content:center;width:112px;height:112px;padding:0;border-radius:50%;overflow:hidden;flex-shrink:0;cursor:'+(canView?'zoom-in':'default')+'">'+participantAvatar(member)+'</button></div>';
     const body=avatar+(sections||'<p role="status">'+uiText(message)+'</p>');
     if(modal.open&&$('#modalBody').dataset.bioMember===member.user_id){
       $('#modalBody').innerHTML=body;
@@ -1046,6 +1048,10 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       openInterfaceModal(uiText('Передісторія')+' · '+member.display_name,body);
       $('#modalBody').dataset.bioMember=member.user_id;
     }
+    $('#modalBody').querySelector('[data-bio-avatar]').onclick=()=>{
+      const src=avatarProfile(member.user_id).portrait;
+      if(typeof src==='string'&&(src.startsWith('data:image/')||src.startsWith('https://')))void window.openMaterialImage({src,title:member.display_name});
+    };
   }
   async function viewParticipant(id){
     const {gameId,userId}=state,member=state.members.find(m=>m.user_id===id);
