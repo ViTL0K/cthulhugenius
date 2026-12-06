@@ -5,7 +5,6 @@
   let scope='',schedule=null,loadedAt=0,busy=false,paint='';
   const key=()=>state.gameId+':'+state.userId;
   const zone=()=> 'Europe/Kyiv';
-  const localZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||zone();
   function wallTime(time){
    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone(),year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(time);
    const p=Object.fromEntries(parts.map(part=>[part.type,part.value]));return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
@@ -29,10 +28,7 @@
     const sameDay=dateKey(start,zone())===dateKey(current,zone());
     if(current>=start&&sameDay){text='✦ '+t('Гра сьогодні!');live=true;}
     else if(current<start){
-     const locale={uk:'uk-UA',ru:'ru-RU',en:'en-GB'}[lang]||'uk-UA';
-     const format=tz=>new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short',timeZone:tz}).format(start);
-     const kyiv=format(zone()),local=format(localZone());
-     text=t('Наступна гра')+': '+(localZone()===zone()?kyiv+' · '+t('Київський час'):local+' · '+t('Ваш час')+' ('+kyiv+' '+t('за Києвом')+')');
+     text=t('Наступна гра')+': '+new Intl.DateTimeFormat('uk-UA',{dateStyle:'short',timeStyle:'short',timeZone:zone()}).format(start)+' '+t('за Києвом');
     }
    }
    if(!text&&keeper)text=t('Призначити наступну гру');
