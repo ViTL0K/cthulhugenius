@@ -196,7 +196,7 @@ async function rpc(ctx,name,a,request,env){
     const profiles=await raw(ctx,'room_profiles',game);
     const members=(await ctx.db.prepare('SELECT user_id,role FROM game_members WHERE game_id=?').bind(game).all()).results;
     const prepared=await raw(ctx,'game_character_sheets',game),personal=await raw(ctx,'investigator_sheets',game);
-    const fields=['Backstory','Текстовое поле 271','Текстовое поле 275','Текстовое поле 277'];
+    const fields=['Backstory','Текстовое поле 271','Текстовое поле 277','Текстовое поле 279'];
     return members.flatMap(member=>{
       const profile=profiles.find(row=>row.user_id===member.user_id);
       if(member.role!=='player')return profile?[profile]:[];

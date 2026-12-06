@@ -1013,7 +1013,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const payload={user_id:portraitUserId,portrait:thumbnail,...framing};
     receiveParticipant(payload);
     await channel.send({type:'broadcast',event:'participant-photo',payload});
-  }  const publicBioFields=['Backstory','Текстовое поле 271','Текстовое поле 275','Текстовое поле 277'];
+  }  const publicBioFields=['Backstory','Текстовое поле 271','Текстовое поле 277','Текстовое поле 279'];
   const publicBioLabels=['Моя історія','Опис зовнішності','Важливі люди','Важливі місця'];
 
   function publicBio(...rows){    return publicBioFields.map((_,i)=>rows.map(row=>String(row?.['bio'+i]||'').trim()).find(Boolean)?.slice(0,12000)||'');

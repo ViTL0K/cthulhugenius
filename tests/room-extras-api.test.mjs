@@ -19,11 +19,11 @@ test('keeper portrait is persistent, shared only within its room and cannot targ
 test('saved character portraits and four public story blocks are available while owner is offline, without sharing private sheets',async()=>{
  const f=setup();
  async function query(user,table,op,values,filters=[]){return worker.fetch(new Request(origin+'/api/migration/bridge',{method:'POST',headers:{Origin:origin,Cookie:'__Host-poklik-session='+f.tokens[user],'Content-Type':'application/json'},body:JSON.stringify({table,op,values,filters})}),f.env);}
- const sheet={Portrait:tiny,PortraitZoom:1.5,PortraitX:8,Backstory:'Моя історія','Текстовое поле 271':'Зовнішність','Текстовое поле 275':'Люди','Текстовое поле 277':'Місця','Текстовое поле 276':'Приватна фобія',CurrentSanity:'27'};
+ const sheet={Portrait:tiny,PortraitZoom:1.5,PortraitX:8,Backstory:'Моя історія','Текстовое поле 271':'Зовнішність','Текстовое поле 275':'Приватні переконання','Текстовое поле 277':'Люди','Текстовое поле 279':'Місця','Текстовое поле 276':'Приватна фобія',CurrentSanity:'27'};
  const saved=await query('alice','investigator_sheets','insert',{game_id:game,user_id:'alice',sheet});assert.equal(saved.status,200);
  const id=(await saved.json()).data[0].id;
  const profiles=async user=>(await(await bridge(f,user,'get_room_profiles',{target_game:game})).json()).data;
- let profile=(await profiles('bob')).find(p=>p.user_id==='alice');assert.equal(profile.portrait,tiny);assert.equal(profile.zoom,1.5);assert.deepEqual(profile.bio,['Моя історія','Зовнішність','Люди','Місця']);assert.ok(!JSON.stringify(profile).includes('Приватна фобія'));assert.equal(profile.sheet,undefined);
+ let profile=(await profiles('bob')).find(p=>p.user_id==='alice');assert.equal(profile.portrait,tiny);assert.equal(profile.zoom,1.5);assert.deepEqual(profile.bio,['Моя історія','Зовнішність','Люди','Місця']);assert.ok(!JSON.stringify(profile).includes('Приватна фобія'));assert.ok(!JSON.stringify(profile).includes('Приватні переконання'));assert.equal(f.DB.db.prepare("SELECT data FROM migration_records WHERE table_name='investigator_sheets' AND record_id=?").get(id).data.includes('Приватні переконання'),true);assert.equal(profile.sheet,undefined);
  await query('bob','investigator_sheets','update',{sheet:{Portrait:''}},[['eq','id',id]]);assert.equal((await profiles('bob')).find(p=>p.user_id==='alice').portrait,tiny);
  await query('alice','investigator_sheets','update',{sheet:{...sheet,Portrait:'',Backstory:'Нова історія'}},[['eq','id',id]]);profile=(await profiles('bob')).find(p=>p.user_id==='alice');assert.equal(profile.portrait,'');assert.equal(profile.bio[0],'Нова історія');
  assert.equal((await bridge(f,'outside','get_room_profiles',{target_game:game})).status,403);
