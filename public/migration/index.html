@@ -974,7 +974,6 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(!member)return;
     const previous=avatarProfile(member.user_id);    if(Array.isArray(payload.bio)&&payload.bio.length===4){
       const scene=state.scenes[0];if(scene){(scene.publicBios||={})[member.user_id]=payload.bio;}
-      if(modal.open&&$('#modalBody').dataset.bioMember===member.user_id)showBio(member,payload.bio);
     }
 
     const photo=payload.portrait;    const portrait=photo===''||(typeof photo==='string'&&(photo.startsWith('data:image/')||photo.startsWith('https://')))?photo:previous.portrait;
@@ -983,6 +982,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       portrait,zoom:Math.max(1,Math.min(3,Number(payload.zoom)||1)),x:Number(payload.x)||0,y:Number(payload.y)||0
     });
     renderParticipantAvatar(member);
+    if(modal.open&&$('#modalBody').dataset.bioMember===member.user_id)showBio(member,state.scenes[0]?.publicBios?.[member.user_id]);
   }
   async function publishPortrait(data,portraitUserId=state.userId){
     if(!state.userId||!state.roomSub||(portraitUserId!==state.userId&&state.role!=='keeper'))return;
@@ -1038,7 +1038,8 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   function showBio(member,bio,loading=false){
     const sections=publicBioLabels.map((label,i)=>bio?.[i]?.trim()?`<section><h3>${uiText(label)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(bio[i])}</p></section>`:'').join('');
     const message=loading?'Завантажуємо передісторію…':'Для цього персонажа ще немає доступної передісторії.';
-    const body=sections||'<p role="status">'+uiText(message)+'</p>';
+    const avatar='<div style="display:flex;justify-content:center;margin-bottom:20px"><span class="avatar" data-bio-avatar style="display:flex;align-items:center;justify-content:center;width:112px;height:112px;border-radius:50%;overflow:hidden;flex-shrink:0">'+participantAvatar(member)+'</span></div>';
+    const body=avatar+(sections||'<p role="status">'+uiText(message)+'</p>');
     if(modal.open&&$('#modalBody').dataset.bioMember===member.user_id){
       $('#modalBody').innerHTML=body;
     }else{
