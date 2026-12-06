@@ -394,8 +394,8 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 <script src="/migration-client.js?v=100"></script>
 <script src="/portal-rules.js?v=52"></script>
 <script src="/portal-localization.js?v=115"></script>
-<script src="/room-extras.js?v=110"></script>
-<script src="/room-schedule.js?v=115"></script>
+<script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=119"></script>
+
 <script src="/material-image-viewer.js?v=117"></script>
 <script src="/material-library.js?v=116"></script>
 <script src="/audio-timeline.js?v=108"></script>
@@ -424,7 +424,14 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   const rollMessages=new WeakMap();
   const interfaceTranslations=Object.freeze({
     "Вкажи ім’я гравця.": ["Введите имя игрока.", "Enter the player name."],
-    "Передісторія": ["Предыстория", "Backstory"],
+    "Передісторія": ["Предыстория", "Backstory"],    "Моя історія": ["Моя история", "My story"],
+    "Важливі люди": ["Важные люди", "Significant people"],
+    "Важливі місця": ["Важные места", "Meaningful locations"],
+    "Ваш час": ["Ваше время", "Your time"],
+    "Київський час": ["Киевское время", "Kyiv time"],
+    "за Києвом": ["по Киеву", "Kyiv time"],
+    "Вкажи однозначні дату та час за Києвом. Час переходу на літній або зимовий час недоступний.": ["Укажите однозначное время по Киеву вне часа перевода часов.", "Choose an unambiguous Kyiv date and time outside the clock-change hour."],
+
     "Опис зовнішності": ["Внешность", "Personal description"],
     "Риси": ["Черты характера", "Traits"],
     "Переконання і вірування": ["Убеждения и верования", "Ideology and beliefs"],
@@ -957,17 +964,21 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   }
   function participantAvatar(member){
     const profile=avatarProfile(member.user_id);
-    const photo=profile.portrait;
-    return typeof photo==='string'&&photo.startsWith('data:image/')
-      ? '<img alt="" src="'+esc(photo)+'" style="width:100%;height:100%;object-fit:cover;transform:translate('+(Number(profile.x)||0)+'%,'+(Number(profile.y)||0)+'%) scale('+Math.max(1,Math.min(3,Number(profile.zoom)||1))+')">'
+    const photo=profile.portrait;    return typeof photo==='string'&&(photo.startsWith('data:image/')||photo.startsWith('https://'))
+      ? '<img alt="" src="'+esc(photo)+'" onerror="this.replaceWith(document.createTextNode(this.dataset.initial))" data-initial="'+esc(member.display_name.charAt(0).toUpperCase())+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%;transform:translate('+(Number(profile.x)||0)+'%,'+(Number(profile.y)||0)+'%) scale('+Math.max(1,Math.min(3,Number(profile.zoom)||1))+')">'
+
       : esc(member.display_name.charAt(0).toUpperCase());
   }
   function receiveParticipant(payload){
     const member=state.members.find(m=>m.user_id===payload?.user_id);
     if(!member)return;
-    const previous=avatarProfile(member.user_id);
-    const photo=payload.portrait;
-    const portrait=photo===''||(typeof photo==='string'&&photo.startsWith('data:image/'))?photo:previous.portrait;
+    const previous=avatarProfile(member.user_id);    if(Array.isArray(payload.bio)&&payload.bio.length===4){
+      const scene=state.scenes[0];if(scene){(scene.publicBios||={})[member.user_id]=payload.bio;}
+      if(modal.open&&$('#modalBody').dataset.bioMember===member.user_id)showBio(member,payload.bio);
+    }
+
+    const photo=payload.portrait;    const portrait=photo===''||(typeof photo==='string'&&(photo.startsWith('data:image/')||photo.startsWith('https://')))?photo:previous.portrait;
+
     roomAvatars().profiles.set(member.user_id,{
       portrait,zoom:Math.max(1,Math.min(3,Number(payload.zoom)||1)),x:Number(payload.x)||0,y:Number(payload.y)||0
     });
@@ -998,11 +1009,11 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const payload={user_id:portraitUserId,portrait:thumbnail,...framing};
     receiveParticipant(payload);
     await channel.send({type:'broadcast',event:'participant-photo',payload});
-  }
-  const publicBioFields=[273,274,275].map(n=>'Текстовое поле '+n);
-  const publicBioLabels=['Опис зовнішності','Риси','Переконання і вірування'];
-  function publicBio(...rows){
-    return publicBioFields.map((_,i)=>rows.map(row=>String(row?.['bio'+i]||'').trim()).find(Boolean)?.slice(0,1200)||'');
+  }  const publicBioFields=['Backstory','Текстовое поле 271','Текстовое поле 275','Текстовое поле 277'];
+  const publicBioLabels=['Моя історія','Опис зовнішності','Важливі люди','Важливі місця'];
+
+  function publicBio(...rows){    return publicBioFields.map((_,i)=>rows.map(row=>String(row?.['bio'+i]||'').trim()).find(Boolean)?.slice(0,12000)||'');
+
   }
   function bioProjection(){
     return publicBioFields.map((key,i)=>'bio'+i+':sheet->>"'+key+'"').join(',');
@@ -1048,19 +1059,17 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       if(error&&!['42P01','PGRST205'].includes(error.code)){toast('Не вдалося відкрити лист: '+error.message);return}
       return sheet(id,member.display_name,data?.id||'');
     }
-    const cached=state.scenes[0]?.publicBios?.[id];
-    showBio(member,cached,Boolean(state.roomSub));
-    if(!state.roomSub)return;
-    const nonce=crypto.randomUUID();
-    $('#modalBody').dataset.bioRequest=nonce;
-    const message={type:'broadcast',event:'request-public-bio-v2',payload:{target:id,viewer:userId,nonce}};
-    const finish=()=>{
-      if(state.gameId===gameId&&modal.open&&$('#modalBody').dataset.bioRequest===nonce)showBio(member,state.scenes[0]?.publicBios?.[id]||cached);
-    };
-    setTimeout(finish,2500);
-    try{await state.roomSub.send(message)}catch{finish()}
-
+    const cached=state.scenes[0]?.publicBios?.[id];    showBio(member,cached,true);
+    try{
+      const {data,error}=await supabase.rpc('get_room_profiles',{target_game:gameId});
+      if(error)throw error;
+      if(state.gameId!==gameId||state.userId!==userId)return;
+      for(const profile of data||[])receiveParticipant(profile);
+      if(modal.open&&$('#modalBody').dataset.bioMember===id)showBio(member,state.scenes[0]?.publicBios?.[id],false);
+    }catch(error){if(state.gameId===gameId&&modal.open&&$('#modalBody').dataset.bioMember===id)toast(error.message);}
   }
+
+
   function editParticipant(id){
     const member=state.members.find(m=>m.user_id===id);
     if(!member||!(state.role==='keeper'||id===state.userId))return;
@@ -1512,10 +1521,10 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       .on('broadcast',{event:'request-public-bio-v2'},({payload})=>{void sharePublicBio(payload,gameId).catch(()=>{})})
       .on('broadcast',{event:'public-bio-v2'},({payload})=>{
         if(state.gameId!==gameId||payload?.viewer!==state.userId||!modal.open||!payload.nonce||$('#modalBody').dataset.bioRequest!==payload.nonce)return;
-        const member=state.members.find(m=>m.user_id===payload.target);
-        if(member&&$('#modalBody').dataset.bioMember===member.user_id&&Array.isArray(payload.bio)&&payload.bio.length===3&&payload.bio.every(v=>typeof v==='string')){
-          delete $('#modalBody').dataset.bioRequest;
-          showBio(member,payload.bio.map(value=>value.slice(0,1200)));
+        const member=state.members.find(m=>m.user_id===payload.target);        if(member&&$('#modalBody').dataset.bioMember===member.user_id&&Array.isArray(payload.bio)&&payload.bio.length===4&&payload.bio.every(v=>typeof v==='string')){
+
+          delete $('#modalBody').dataset.bioRequest;          showBio(member,payload.bio.map(value=>value.slice(0,12000)));
+
         }
       })
       .on('broadcast',{event:'participant-name'},()=>{void refreshMemberNames();})
@@ -2078,6 +2087,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(quick)return sheet(userId,name,data.id);
     openModal('Вибір персонажа',`<p class="muted">Ведучий призначив тобі готового персонажа: <strong>${esc(name)}</strong>.</p><p class="small muted">Кнопка «Мій лист» відкриватиме останній обраний тут лист.</p>`,`<button class="btn" data-action="open-own-sheet">Відкрити власний лист</button><button class="btn primary" data-action="open-assigned-prepared-sheet" data-sheet-id="${esc(data.id)}" data-sheet-name="${esc(name)}">Відкрити призначений лист</button>`);
   }
+  function sheetEraLabel(gameId){return /корбіт|корбит|corbitt/i.test(state.games?.find(game=>game.id===gameId)?.title||'')?' · 1920-ті':'';}
 
   async function sheet(ownerId=state.userId,ownerName='',preparedSheetId=''){
     const {gameId,userId}=state, sheetOwnerId=ownerId||userId;
@@ -2155,8 +2165,8 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       const attrs=`style="${pos+lineHeight}" data-sheet-key="${key}" aria-label="${key}" title="${key}" ${readOnly?'readonly':''} ${f.maxLength?`maxlength="${f.maxLength}"`:''}`;
       if(wrap||f.multiline)return `<textarea class="sheet-pdf-field sheet-pdf-text${wrap?' sheet-wrapping-field':''}" ${attrs} rows="${wrap?2:ruledRows||Math.max(2,Math.round(f.h*.9))}">${val}</textarea>`;
       return `<input class="sheet-pdf-field sheet-pdf-text${f.placeholder?' sheet-combat-printed':''}" ${attrs} type="text" value="${val}" ${combatSkillSources[f.name]?'inputmode="numeric"':''}>`;
-    }).join('')}${page===1?`<span class="sheet-skill-base">(${sheetSkill('Skill_11')[1]}%)</span>`+sheetRollButtons(fields):''}</div></section>`).join('');
-    openModal((isOwnSheet?'Лист дослідника · '+(sheetMemberName||state.name):'Лист · '+(sheetMemberName||'Підготовлений персонаж'))+' · 1920-ті',`<div class="sheet-pdf-toolbar"><div class="sheet-pdf-actions"><select id="sheetLanguage" aria-label="Мова листа"><option value="uk">УКР</option><option value="ru">РУС</option><option value="en">ENG</option></select><button class="btn" type="button" data-sheet-zoom="-1" aria-label="Зменшити лист">−</button><button class="btn" type="button" data-sheet-zoom="1" aria-label="Збільшити лист">+</button>${canUseRoomNotes()?'<button class="btn" type="button" data-action="notes">Нотатки · '+state.notes.length+'</button>':''}<button class="btn" type="button" id="sheetBackstory">Передісторія</button><button class="btn" type="button" id="sheetSettingsToggle" aria-expanded="false">Налаштування</button><a class="btn" href="/character-sheet-original.pdf" target="_blank" rel="noopener">Відкрити PDF</a></div><div class="sheet-status-row"><span id="sheetSaveStatus" class="sheet-save-status"></span><span id="sheetRollStatus" class="sheet-save-status" role="status"></span></div></div><div class="sheet-pdf-scroll"><div class="sheet-pdf-pages">${pages}</div></div>`,null);
+    }).join('')}${page===1?`<span class="sheet-skill-base">(${sheetSkill('Skill_11')[1]}%)</span>`+sheetRollButtons(fields):''}</div></section>`).join('');    openModal((isOwnSheet?'Лист дослідника · '+(sheetMemberName||state.name):'Лист · '+(sheetMemberName||'Підготовлений персонаж'))+sheetEraLabel(gameId),`<div class="sheet-pdf-toolbar"><div class="sheet-pdf-actions"><select id="sheetLanguage" aria-label="Мова листа"><option value="uk">УКР</option><option value="ru">РУС</option><option value="en">ENG</option></select><button class="btn" type="button" data-sheet-zoom="-1" aria-label="Зменшити лист">−</button><button class="btn" type="button" data-sheet-zoom="1" aria-label="Збільшити лист">+</button>${canUseRoomNotes()?'<button class="btn" type="button" data-action="notes">Нотатки · '+state.notes.length+'</button>':''}<button class="btn" type="button" id="sheetBackstory">Передісторія</button><button class="btn" type="button" id="sheetSettingsToggle" aria-expanded="false">Налаштування</button><a class="btn" href="/character-sheet-original.pdf" target="_blank" rel="noopener">Відкрити PDF</a></div><div class="sheet-status-row"><span id="sheetSaveStatus" class="sheet-save-status"></span><span id="sheetRollStatus" class="sheet-save-status" role="status"></span></div></div><div class="sheet-pdf-scroll"><div class="sheet-pdf-pages">${pages}</div></div>`,null);
+
     modal.classList.add('sheet-modal');
     const body=$('#modalBody'), pageWrap=$('.sheet-pdf-pages');
     const layout=window.createLocalizedSheet(pageWrap);
@@ -2215,11 +2225,11 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       recalculate(false);
     }
     body.syncSheetTitle=()=>{
-      const member=state.members.find(m=>m.user_id===sheetOwnerId);
-      if(member)$('#modalTitle').textContent=locale.text('heading',activeSheetLanguage())+' · '+member.display_name;
+      const member=state.members.find(m=>m.user_id===sheetOwnerId);      if(member)$('#modalTitle').textContent=locale.text('heading',activeSheetLanguage())+' · '+member.display_name+sheetEraLabel(gameId);
+
     };
-    select.onchange=()=>{sheetLanguage=select.value;safeStore('cth-sheet-language',sheetLanguage);paintSheetLanguage()};
-    $('#sheetBackstory').onclick=()=>pageWrap.querySelector('[data-page="2"]')?.scrollIntoView({block:'start'});
+    select.onchange=()=>{sheetLanguage=select.value;safeStore('cth-sheet-language',sheetLanguage);paintSheetLanguage()};    $('#sheetBackstory').onclick=()=>storyLabel.scrollIntoView({block:'start'});
+
     const saveStatus=$('#sheetSaveStatus');
     function setSaveStatus(message){
       saveStatus.dataset.message=message;
@@ -2318,7 +2328,12 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     window.applyInvestigatorSheetData=applySheetData;
     const portrait=body.querySelector('[data-sheet-portrait]');
     const settings=document.createElement('section');settings.className='sheet-settings';settings.hidden=true;
-    settings.innerHTML='<div><label><span data-sheet-ui="Ім’я гравця в кімнаті">Ім’я гравця в кімнаті</span><input type="text" data-settings-name maxlength="24"></label></div><div class="portrait-editor"><div class="portrait-editor-preview"><img alt="Попередній перегляд портрета"></div><div class="portrait-controls"><strong><span data-sheet-ui="Портрет персонажа">Портрет персонажа</span></strong><label><span data-sheet-ui="Замінити фото">Замінити фото</span><input type="file" accept="image/*" data-portrait-upload></label><label><span data-sheet-ui="Масштаб">Масштаб</span><input type="range" min="1" max="3" step=".05" data-portrait-setting="PortraitZoom"></label><label><span data-sheet-ui="По горизонталі">По горизонталі</span><input type="range" min="-50" max="50" step="1" data-portrait-setting="PortraitX"></label><label><span data-sheet-ui="По вертикалі">По вертикалі</span><input type="range" min="-50" max="50" step="1" data-portrait-setting="PortraitY"></label><button type="button" class="btn" data-portrait-reset><span data-sheet-ui="По центру">По центру</span></button></div></div>';
+    settings.innerHTML='<div><label><span data-sheet-ui="Ім’я гравця в кімнаті">Ім’я гравця в кімнаті</span><input type="text" data-settings-name maxlength="24"></label></div><div class="portrait-editor"><div class="portrait-editor-preview"><img alt="Попередній перегляд портрета"></div><div class="portrait-controls"><strong><span data-sheet-ui="Портрет персонажа">Портрет персонажа</span></strong><label><span data-sheet-ui="Замінити фото">Замінити фото</span><input type="file" accept="image/*" data-portrait-upload></label><label><span data-sheet-ui="Масштаб">Масштаб</span><input type="range" min="1" max="3" step=".05" data-portrait-setting="PortraitZoom"></label><label><span data-sheet-ui="По горизонталі">По горизонталі</span><input type="range" min="-50" max="50" step="1" data-portrait-setting="PortraitX"></label><label><span data-sheet-ui="По вертикалі">По вертикалі</span><input type="range" min="-50" max="50" step="1" data-portrait-setting="PortraitY"></label><button type="button" class="btn" data-portrait-reset><span data-sheet-ui="По центру">По центру</span></button></div></div>';    const storyLabel=document.createElement('label');storyLabel.className='field';storyLabel.textContent=uiText('Моя історія');
+    const storyInput=document.createElement('textarea');storyInput.rows=5;storyInput.maxLength=12000;storyInput.value=saved.Backstory||'';
+    storyInput.oninput=()=>{saved.Backstory=storyInput.value;persist();};storyLabel.append(storyInput);
+    storyLabel.style.cssText='padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
+    pageWrap.querySelector('[data-page="2"]').before(storyLabel);
+
     body.querySelector('.sheet-pdf-scroll').before(settings);
     const nameInput=settings.querySelector('[data-settings-name]');
     nameInput.value=draftName;nameInput.defaultValue=draftName;nameInput.disabled=settingsOwnerId!==userId;
