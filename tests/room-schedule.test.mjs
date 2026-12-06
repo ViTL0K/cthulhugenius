@@ -54,10 +54,20 @@ test('players west and east of Kyiv see the same Kyiv appointment',async()=>{
  }
 });
 
-test('the Dec 8 session entered in Oslo is corrected once to 17:00 Kyiv for every player',async()=>{
+test('explicit session times in other zones are preserved without date-specific overrides',async()=>{
  const f=setup();await bridge(f,'keeper','set_room_schedule',{target_game:game,starts_at:'2026-12-08T16:00:00.000Z',time_zone:'Europe/Oslo'});
  for(const user of ['alice','bob','keeper']){
   const row=(await(await bridge(f,user,'get_room_schedule',{target_game:game})).json()).data;
-  assert.equal(row.starts_at,'2026-12-08T15:00:00.000Z');assert.equal(row.time_zone,'Europe/Kyiv');
+  assert.equal(row.starts_at,'2026-12-08T16:00:00.000Z');assert.equal(row.time_zone,'Europe/Oslo');
  }
+});
+
+test('time menu converts the same instant between zones and saves an edited time as UTC',async()=>{
+ const s=screen('keeper');await s.view.edit();const input=s.document.querySelector('input'),select=s.document.querySelector('select');
+ assert.equal(input.value,'2026-12-05T20:30');
+ for(const option of select.querySelectorAll('option'))option.removeAttribute('selected');select.querySelector('[value="Europe/Oslo"]').setAttribute('selected','');select.onchange();
+ assert.equal(input.value,'2026-12-05T19:30');
+ input.value='2026-12-08T17:00';input.dispatchEvent(new s.window.Event('input'));assert.match(s.document.querySelector('table').textContent,/18:00/);
+ s.document.querySelector('form').dispatchEvent(new s.window.Event('submit',{cancelable:true}));await flush();
+ assert.equal(s.calls.at(-1).args.starts_at,'2026-12-08T16:00:00.000Z');assert.equal(s.calls.at(-1).args.time_zone,'Europe/Oslo');s.view.dispose();
 });

@@ -13,8 +13,7 @@ test('shared avatars crop in circles and failed images fall back to initials',()
  vm.runInNewContext('(function(){'+img.getAttribute('onerror')+'}).call(image)',{document,image:img});
  assert.equal(document.querySelector('div').textContent,'А');assert.equal(document.querySelector('img'),null);
 });
-test('only Corbitt sheets display the 1920s era',()=>{
- const state={games:[{id:'a',title:'Шурхіт за стіною'},{id:'b',title:'Будинок Корбіта'},{id:'c',title:'Нова гра'}]};
- const ctx=vm.createContext({state});vm.runInContext(source.slice(source.indexOf('  function sheetEraLabel('),source.indexOf('  async function sheet(')),ctx);
- assert.equal(vm.runInContext('sheetEraLabel("a")',ctx),'');assert.equal(vm.runInContext('sheetEraLabel("b")',ctx),' · 1920-ті');assert.equal(vm.runInContext('sheetEraLabel("c")',ctx),'');
+test('character sheet headings have no fixed historical era in any interface language',()=>{
+ assert.ok(!source.includes('1920'));const locale=readFileSync(new URL('../public/locale.js',import.meta.url),'utf8');assert.ok(!locale.includes('1920'));
+ const labels=readFileSync(new URL('../public/sheet-print-labels.js',import.meta.url),'utf8');assert.ok(!labels.includes('1920'));
 });

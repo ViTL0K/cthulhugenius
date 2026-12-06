@@ -11,15 +11,16 @@ window.createLocalizedSheet = paper => {
       paper.lang = lang;
       for (const page of pages) {
         page.querySelector('.sheet-print-overlay')?.remove();
-        if (lang === 'uk') continue;
-        const rows = window.cthSheetPrintLabels[page.dataset.page];
+        const allRows = window.cthSheetPrintLabels[page.dataset.page];
+        const isHeading=row=>page.dataset.page==='1'&&row[0][1]===3.735;
+        const rows=lang==='uk'?allRows?.filter(isHeading):allRows;
         if (!rows) continue;
         const overlay = document.createElement('div');
         overlay.className = 'sheet-print-overlay';
         const labels = document.createDocumentFragment();
         for (const [mask, color, placement, size, weight, vertical, translations] of rows) {
           if(page.dataset.page==='2'&&mask[1]>=76)continue;
-          const label = translations[lang === 'ru' ? 0 : 1];
+          const label = lang==='uk'&&isHeading([mask])?'ДОСЛІДНИК':translations[lang === 'ru' ? 0 : 1];
           const cover = box(document.createElement('i'), mask);
           cover.setAttribute('aria-hidden', 'true');
           cover.style.backgroundColor = color;

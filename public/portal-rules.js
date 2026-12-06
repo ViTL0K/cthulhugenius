@@ -199,7 +199,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
       <div class="rule-sheet-layout">
         <div class="sheet-pdf-page rule-sheet-image" data-page="1">
           <img class="sheet-pdf-art" src="/assets/investigator-sheet-1.webp"
-            alt="Перша сторінка листа дослідника 1920-х років із позначками полів" width="1035" height="1352" loading="lazy">
+            alt="Перша сторінка листа дослідника із позначками полів" width="1035" height="1352" loading="lazy">
           ${regions}${pins}
         </div>
         <ol class="rule-sheet-legend">${legend}</ol>

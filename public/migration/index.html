@@ -292,14 +292,14 @@ body:has(#roomView.active){overflow:hidden}
 <link rel="stylesheet" href="/portal-rules.css?v=51">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=115"></script>
-<script src="/sheet-print-labels.js?v=78"></script>
-<script src="/localized-sheet.js?v=78"></script>
+<script src="/locale.js?v=122"></script>
+<script src="/sheet-print-labels.js?v=122"></script>
+<script src="/localized-sheet.js?v=122"></script>
 <style>
 .site-update-notice{position:fixed;z-index:2147483647;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;min-height:100vh;padding:clamp(24px,6vw,80px);border:0;border-radius:0;background:#101b22f7;color:#f2e6c8;font:400 clamp(18px,3vw,28px)/1.5 system-ui,sans-serif;text-align:center;cursor:pointer;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
-.site-update-notice strong{display:block;font-size:clamp(32px,7vw,96px);font-weight:900;line-height:1.1;color:#dcff45;max-width:100%;overflow-wrap:anywhere}
+.site-update-notice strong{display:block;font-size:clamp(24px,4vw,42px);font-weight:900;line-height:1.1;color:#dcff45;max-width:100%;overflow-wrap:anywhere}
 .site-update-attribution{display:block;margin-top:3px;font-size:.8125rem}
-.site-update-action{display:inline-block;padding:14px 28px;border-radius:8px;background:#dcff45;color:#172019;font-weight:750}
+.site-update-action{display:inline-block;padding:10px 20px;border-radius:8px;background:#dcff45;color:#172019;font-size:18px;font-weight:750}
 .site-update-notice[hidden]{display:none}
 .site-update-notice:focus-visible{outline:2px solid white;outline-offset:3px}
 </style>
@@ -394,7 +394,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 <script src="/migration-client.js?v=100"></script>
 <script src="/portal-rules.js?v=52"></script>
 <script src="/portal-localization.js?v=115"></script>
-<script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=121"></script>
+<script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=122"></script>
 
 <script src="/material-image-viewer.js?v=117"></script>
 <script src="/material-library.js?v=116"></script>
@@ -424,7 +424,11 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   const rollMessages=new WeakMap();
   const interfaceTranslations=Object.freeze({
     "Вкажи ім’я гравця.": ["Введите имя игрока.", "Enter the player name."],
-    "Передісторія": ["Предыстория", "Backstory"],    "Моя історія": ["Моя история", "My story"],
+    "Передісторія": ["Предыстория", "Backstory"],    "Налаштування часу": ["Настройки времени", "Time settings"],
+    "Часові пояси": ["Часовые пояса", "Time zones"],
+    "Введений час": ["Введённое время", "Entered time"],
+    "Вкажи однозначні дату та час у вибраному поясі.": ["Укажите однозначные дату и время в выбранном поясе.", "Choose an unambiguous date and time in the selected zone."],
+    "Моя історія": ["Моя история", "My story"],
     "Важливі люди": ["Важные люди", "Significant people"],
     "Важливі місця": ["Важные места", "Meaningful locations"],
     "Ваш час": ["Ваше время", "Your time"],
@@ -2094,7 +2098,6 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(quick)return sheet(userId,name,data.id);
     openModal('Вибір персонажа',`<p class="muted">Ведучий призначив тобі готового персонажа: <strong>${esc(name)}</strong>.</p><p class="small muted">Кнопка «Мій лист» відкриватиме останній обраний тут лист.</p>`,`<button class="btn" data-action="open-own-sheet">Відкрити власний лист</button><button class="btn primary" data-action="open-assigned-prepared-sheet" data-sheet-id="${esc(data.id)}" data-sheet-name="${esc(name)}">Відкрити призначений лист</button>`);
   }
-  function sheetEraLabel(gameId){return /корбіт|корбит|corbitt/i.test(state.games?.find(game=>game.id===gameId)?.title||'')?' · 1920-ті':'';}
 
   async function sheet(ownerId=state.userId,ownerName='',preparedSheetId=''){
     const {gameId,userId}=state, sheetOwnerId=ownerId||userId;
@@ -2172,7 +2175,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       const attrs=`style="${pos+lineHeight}" data-sheet-key="${key}" aria-label="${key}" title="${key}" ${readOnly?'readonly':''} ${f.maxLength?`maxlength="${f.maxLength}"`:''}`;
       if(wrap||f.multiline)return `<textarea class="sheet-pdf-field sheet-pdf-text${wrap?' sheet-wrapping-field':''}" ${attrs} rows="${wrap?2:ruledRows||Math.max(2,Math.round(f.h*.9))}">${val}</textarea>`;
       return `<input class="sheet-pdf-field sheet-pdf-text${f.placeholder?' sheet-combat-printed':''}" ${attrs} type="text" value="${val}" ${combatSkillSources[f.name]?'inputmode="numeric"':''}>`;
-    }).join('')}${page===1?`<span class="sheet-skill-base">(${sheetSkill('Skill_11')[1]}%)</span>`+sheetRollButtons(fields):''}</div></section>`).join('');    openModal((isOwnSheet?'Лист дослідника · '+(sheetMemberName||state.name):'Лист · '+(sheetMemberName||'Підготовлений персонаж'))+sheetEraLabel(gameId),`<div class="sheet-pdf-toolbar"><div class="sheet-pdf-actions"><select id="sheetLanguage" aria-label="Мова листа"><option value="uk">УКР</option><option value="ru">РУС</option><option value="en">ENG</option></select><button class="btn" type="button" data-sheet-zoom="-1" aria-label="Зменшити лист">−</button><button class="btn" type="button" data-sheet-zoom="1" aria-label="Збільшити лист">+</button>${canUseRoomNotes()?'<button class="btn" type="button" data-action="notes">Нотатки · '+state.notes.length+'</button>':''}<button class="btn" type="button" id="sheetBackstory">Передісторія</button><button class="btn" type="button" id="sheetSettingsToggle" aria-expanded="false">Налаштування</button><a class="btn" href="/character-sheet-original.pdf" target="_blank" rel="noopener">Відкрити PDF</a></div><div class="sheet-status-row"><span id="sheetSaveStatus" class="sheet-save-status"></span><span id="sheetRollStatus" class="sheet-save-status" role="status"></span></div></div><div class="sheet-pdf-scroll"><div class="sheet-pdf-pages">${pages}</div></div>`,null);
+    }).join('')}${page===1?`<span class="sheet-skill-base">(${sheetSkill('Skill_11')[1]}%)</span>`+sheetRollButtons(fields):''}</div></section>`).join('');    openModal((isOwnSheet?'Лист дослідника · '+(sheetMemberName||state.name):'Лист · '+(sheetMemberName||'Підготовлений персонаж')),`<div class="sheet-pdf-toolbar"><div class="sheet-pdf-actions"><select id="sheetLanguage" aria-label="Мова листа"><option value="uk">УКР</option><option value="ru">РУС</option><option value="en">ENG</option></select><button class="btn" type="button" data-sheet-zoom="-1" aria-label="Зменшити лист">−</button><button class="btn" type="button" data-sheet-zoom="1" aria-label="Збільшити лист">+</button>${canUseRoomNotes()?'<button class="btn" type="button" data-action="notes">Нотатки · '+state.notes.length+'</button>':''}<button class="btn" type="button" id="sheetBackstory">Передісторія</button><button class="btn" type="button" id="sheetSettingsToggle" aria-expanded="false">Налаштування</button><a class="btn" href="/character-sheet-original.pdf?v=123" target="_blank" rel="noopener">Відкрити PDF</a></div><div class="sheet-status-row"><span id="sheetSaveStatus" class="sheet-save-status"></span><span id="sheetRollStatus" class="sheet-save-status" role="status"></span></div></div><div class="sheet-pdf-scroll"><div class="sheet-pdf-pages">${pages}</div></div>`,null);
 
     modal.classList.add('sheet-modal');
     const body=$('#modalBody'), pageWrap=$('.sheet-pdf-pages');
@@ -2232,10 +2235,10 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       recalculate(false);
     }
     body.syncSheetTitle=()=>{
-      const member=state.members.find(m=>m.user_id===sheetOwnerId);      if(member)$('#modalTitle').textContent=locale.text('heading',activeSheetLanguage())+' · '+member.display_name+sheetEraLabel(gameId);
+      const member=state.members.find(m=>m.user_id===sheetOwnerId);      if(member)$('#modalTitle').textContent=locale.text('heading',activeSheetLanguage())+' · '+member.display_name;
 
     };
-    select.onchange=()=>{sheetLanguage=select.value;safeStore('cth-sheet-language',sheetLanguage);paintSheetLanguage()};    $('#sheetBackstory').onclick=()=>storyLabel.scrollIntoView({block:'start'});
+    select.onchange=()=>{sheetLanguage=select.value;safeStore('cth-sheet-language',sheetLanguage);paintSheetLanguage()};    $('#sheetBackstory').onclick=()=>pageWrap.querySelector('[data-page="2"]')?.scrollIntoView({block:'start'});
 
     const saveStatus=$('#sheetSaveStatus');
     function setSaveStatus(message){
@@ -2339,7 +2342,8 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const storyInput=document.createElement('textarea');storyInput.rows=5;storyInput.maxLength=12000;storyInput.value=saved.Backstory||'';
     storyInput.oninput=()=>{saved.Backstory=storyInput.value;persist();};storyLabel.append(storyInput);
     storyLabel.style.cssText='padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
-    pageWrap.querySelector('[data-page="2"]').before(storyLabel);
+    storyLabel.style.width='100%';storyInput.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:140px';
+    settings.append(storyLabel);
 
     body.querySelector('.sheet-pdf-scroll').before(settings);
     const nameInput=settings.querySelector('[data-settings-name]');

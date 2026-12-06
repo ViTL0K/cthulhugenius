@@ -40,7 +40,7 @@ window.cthLocale = (() => {
     failure:['Провал','Провал','Failure'],
   };
   const labels = {
-    heading:'Лист дослідника · 1920-ті|Лист сыщика · 1920-е|Investigator sheet · 1920s',
+    heading:'Лист дослідника|Лист сыщика|Investigator sheet',
     identity:'Дослідник|Сыщик|Investigator', stats:'Характеристики|Характеристики|Characteristics',
     condition:'Стан|Состояние|Condition', skills:'Уміння|Навыки|Skills', combat:'Бій|Бой|Combat',
     biography:'Передісторія|Предыстория|Backstory', gear:'Спорядження і майно|Снаряжение и имущество|Gear and possessions',
