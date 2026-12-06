@@ -41,15 +41,23 @@ test('Kyiv editor uses winter/summer offsets and rejects DST gaps and repeated t
  for(const value of ['2027-03-28T03:30','2027-10-31T03:30']){const count=s.calls.length;await save(value);assert.equal(s.calls.length,count);assert.ok(s.document.querySelector('[role=status]').textContent);}
  s.view.dispose();
 });
-test('schedule shows browser-local time alongside Kyiv, preserving the stored instant',async()=>{
+test('schedule shows only Kyiv time, preserving the stored instant',async()=>{
  const s=screen();s.setRow({starts_at:'2026-12-07T18:30:00.000Z',time_zone:'Europe/Oslo'});await s.view.refresh(true);
  const local=Intl.DateTimeFormat().resolvedOptions().timeZone;
- assert.match(s.root.textContent,local==='Europe/Kyiv'?/Київський час/:/Ваш час.*20:30.*за Києвом/);s.view.dispose();
+ assert.match(s.root.textContent,/20:30 за Києвом/);assert.ok(!s.root.textContent.includes('Ваш час'));s.view.dispose();
 });
 
-test('players west and east of Kyiv see their own date and the same Kyiv appointment',async()=>{
+test('players west and east of Kyiv see the same Kyiv appointment',async()=>{
  for(const [timezone,local] of [['Europe/Oslo','19:30'],['Europe/Istanbul','21:30']]){
   const s=screen('player',timezone);s.setRow({starts_at:'2026-12-07T18:30:00.000Z'});await s.view.refresh(true);
-  assert.ok(s.root.textContent.includes(local));assert.match(s.root.textContent,/20:30.*за Києвом/);s.view.dispose();
+  assert.ok(!s.root.textContent.includes(local));assert.match(s.root.textContent,/20:30 за Києвом/);s.view.dispose();
+ }
+});
+
+test('the Dec 8 session entered in Oslo is corrected once to 17:00 Kyiv for every player',async()=>{
+ const f=setup();await bridge(f,'keeper','set_room_schedule',{target_game:game,starts_at:'2026-12-08T16:00:00.000Z',time_zone:'Europe/Oslo'});
+ for(const user of ['alice','bob','keeper']){
+  const row=(await(await bridge(f,user,'get_room_schedule',{target_game:game})).json()).data;
+  assert.equal(row.starts_at,'2026-12-08T15:00:00.000Z');assert.equal(row.time_zone,'Europe/Kyiv');
  }
 });
