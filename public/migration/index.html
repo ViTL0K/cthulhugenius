@@ -296,10 +296,10 @@ body:has(#roomView.active){overflow:hidden}
 <script src="/sheet-print-labels.js?v=78"></script>
 <script src="/localized-sheet.js?v=78"></script>
 <style>
-.site-update-notice{position:fixed;z-index:1000;inset:max(12px,env(safe-area-inset-top)) 12px auto;margin:auto;width:max-content;max-width:calc(100% - 24px);padding:12px 18px;border:1px solid #e1c480;border-radius:8px;background:#e1c480;color:#1d2119;font:400 1rem/1.45 system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px #0006;cursor:pointer}
-.site-update-notice strong{font-weight:750}
+.site-update-notice{position:fixed;z-index:2147483647;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;min-height:100vh;padding:clamp(24px,6vw,80px);border:0;border-radius:0;background:#101b22f7;color:#f2e6c8;font:400 clamp(18px,3vw,28px)/1.5 system-ui,sans-serif;text-align:center;cursor:pointer;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+.site-update-notice strong{display:block;font-size:clamp(32px,7vw,96px);font-weight:900;line-height:1.1;color:#dcff45;max-width:100%;overflow-wrap:anywhere}
 .site-update-attribution{display:block;margin-top:3px;font-size:.8125rem}
-.site-update-action{display:inline-block;margin-top:6px;font-weight:750;text-decoration:underline}
+.site-update-action{display:inline-block;padding:14px 28px;border-radius:8px;background:#dcff45;color:#172019;font-weight:750}
 .site-update-notice[hidden]{display:none}
 .site-update-notice:focus-visible{outline:2px solid white;outline-offset:3px}
 </style>
@@ -385,7 +385,7 @@ body:has(#roomView.active){overflow:hidden}
   <span class="site-update-action" data-update-action></span>
 </button>
 
-<script defer src="/site-update.js"></script>
+<script defer src="/site-update.js?v=120"></script>
 <div id="toast" class="toast" role="status"></div>
 <script>
 window.__cthEntryReady=false;
