@@ -177,7 +177,15 @@ async function rpc(ctx,name,a,request,env){
     await put(ctx,'game_character_sheets',{...sheet,assigned_user_id:a.target_user||null});await event(ctx,sheet.game_id,'character-sheet-assigned');return null;
   }
   const game=a.target_game;const m=access(ctx,game);
-  if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
+  if(name==='get_room_schedule'){
+    let row=(await raw(ctx,'room_schedule',game))[0]||null;
+    // Correct the Dec 8 appointment originally entered as 17:00 Oslo instead of Kyiv.
+    if(row?.time_zone==='Europe/Oslo'&&Date.parse(row.starts_at)===Date.parse('2026-12-08T16:00:00Z')){
+      row=await put(ctx,'room_schedule',{...row,starts_at:'2026-12-08T15:00:00.000Z',time_zone:'Europe/Kyiv',updated_at:now()},row.id);
+      await event(ctx,game,'schedule-updated');
+    }
+    return row;
+  }
   if(name==='set_room_schedule'){
     access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'Europe/Kyiv';
     if(start!==null&&(typeof start!=='string'||start.length>40||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(start)||!Number.isFinite(Date.parse(start))))fail('Вкажи дату та час гри.');
