@@ -60,11 +60,29 @@ async function startSignIn(env) {
   return redirect(url.href, [cookie(flowCookie, state + '.' + verifier, 600)]);
 }
 
-function diagnostic(stage) {
+function diagnostic(stage, code) {
   return Response.json(
-    { error: 'Не вдалося завершити вхід.', stage },
+    { error: 'Не вдалося завершити вхід.', stage, ...(code?{code}:{}) },
     { status: 503, headers: { ...noStore, 'Set-Cookie': cookie(flowCookie, '', 0) } },
   );
+}
+
+function signInFailureCode(error){
+  if(error?.code==='ACCOUNT_IDENTITY_AMBIGUOUS')return error.code;
+  const message=String(error?.message||'')+' '+String(error?.cause?.message||'');
+  if(/ON CONFLICT clause does not match/i.test(message))return 'ACCOUNT_SCHEMA_CONFLICT';
+  if(/no such table|no such column/i.test(message))return 'ACCOUNT_SCHEMA_MISSING';
+  if(/UNIQUE constraint failed/i.test(message))return 'ACCOUNT_UNIQUE_CONSTRAINT';
+  if(/NOT NULL constraint failed|CHECK constraint failed|FOREIGN KEY constraint failed/i.test(message))return 'ACCOUNT_DATA_CONSTRAINT';
+  if(/readonly|read.only/i.test(message))return 'DATABASE_READ_ONLY';
+  if(/database.*full|SQLITE_FULL|storage.*limit/i.test(message))return 'DATABASE_STORAGE_LIMIT';
+  if(/busy|locked|overloaded/i.test(message))return 'DATABASE_BUSY';
+  return 'SIGN_IN_DATABASE_ERROR';
+}
+async function findGoogleAccount(db,subject){
+  const {results}=await db.prepare('SELECT id,email FROM site_users WHERE google_subject = ? LIMIT 2').bind(subject).all();
+  if(results.length>1)throw Object.assign(new Error('Multiple accounts for one Google identity'),{code:'ACCOUNT_IDENTITY_AMBIGUOUS'});
+  return results[0]||null;
 }
 
 async function googleProfile(env, code, verifier, attempt) {
@@ -115,17 +133,26 @@ async function finishSignIn(request, env, url, attempt) {
 
   const profile = await googleProfile(env, code, verifier, attempt);
   if (!profile) return diagnostic(attempt.stage);
-  attempt.stage = 'd1-account-write';
-  const name = (typeof profile.name === 'string' ? profile.name.trim() : '').slice(0, 120);
-  // Preserve the existing identity and nickname. Login needs neither profile DDL
-  // nor a correlated UPSERT/RETURNING query on D1.
-  await env.DB.prepare(
-    'INSERT INTO site_users (id, google_subject, email, display_name) VALUES (?, ?, ?, ?) ' +
-    'ON CONFLICT (google_subject) DO UPDATE SET email = excluded.email'
-  ).bind(crypto.randomUUID(), profile.sub, profile.email, name || profile.email).run();
   attempt.stage = 'd1-account-read';
-  const user = await env.DB.prepare('SELECT id FROM site_users WHERE google_subject = ?').bind(profile.sub).first();
-  if (!user?.id) throw new Error('Account write did not return an identity');
+  let user=await findGoogleAccount(env.DB,profile.sub);
+  if(!user){
+    attempt.stage = 'd1-account-create';
+    const name=(typeof profile.name==='string'?profile.name.trim():'').slice(0,120);
+    try{
+      await env.DB.prepare('INSERT INTO site_users (id, google_subject, email, display_name) VALUES (?, ?, ?, ?)')
+        .bind(crypto.randomUUID(),profile.sub,profile.email,name||profile.email).run();
+    }catch(error){
+      // A parallel login may have created this same verified Google identity.
+      // Never recover by email: that could attach a session to another account.
+      user=await findGoogleAccount(env.DB,profile.sub);if(!user)throw error;
+    }
+    if(!user)user=await findGoogleAccount(env.DB,profile.sub);
+    if(!user?.id)throw new Error('Account creation did not return an identity');
+  }
+  if(user.email!==profile.email){
+    attempt.stage = 'd1-account-email';
+    await env.DB.prepare('UPDATE site_users SET email = ? WHERE id = ?').bind(profile.email,user.id).run();
+  }
 
   const previousToken = getCookie(request, sessionCookie);
   const token = randomToken();
@@ -183,7 +210,7 @@ export async function handleGoogleAuth(request, env) {
     if (request.method === 'POST' && url.pathname === '/api/migration/auth/logout') return await signOut(request, env.DB, url.origin);
     return json({ error: 'Not found' }, 404);
   } catch(error) {
-    if (url.pathname === callbackPath) return diagnostic(attempt.stage);
+    if (url.pathname === callbackPath) return diagnostic(attempt.stage,attempt.stage.startsWith('d1-')?signInFailureCode(error):'GOOGLE_SERVICE_ERROR');
     return json({ error: 'Sign-in is unavailable' }, 503);
   }
 }
