@@ -13,9 +13,9 @@ test('schedule persists per room, is read by members and changed only by the kee
  for(const patch of [{starts_at:'bad'},{starts_at:'2026-02-31T18:30:00.000Z'},{starts_at:8},{time_zone:'bad/zone'}])assert.equal((await bridge(f,'keeper','set_room_schedule',{...args,...patch})).status,400);
  assert.equal((await bridge(f,'keeper','set_room_schedule',{...args,starts_at:null})).status,200);assert.equal((await(await bridge(f,'bob','get_room_schedule',{target_game:game})).json()).data.starts_at,null);
 });
-function screen(role='player',timezone){
+function screen(role='player',timezone='Europe/Kyiv'){
  const {document,window}=parseHTML('<html lang="uk"><body><div id="widget"></div><dialog><main></main></dialog></body></html>'),root=document.querySelector('#widget'),dialog=document.querySelector('dialog');dialog.close=()=>dialog.open=false;
- let current=Date.parse('2026-12-05T18:00:00Z'),row={starts_at:'2026-12-05T18:30:00.000Z',time_zone:'Europe/Oslo'},pending=null;const calls=[],errors=[],state={cloud:true,gameId:'room',userId:role,role};const host={};
+ let current=Date.parse('2026-12-05T18:00:00Z'),row={starts_at:'2026-12-05T18:30:00.000Z',time_zone:'Europe/Kyiv'},pending=null;const calls=[],errors=[],state={cloud:true,gameId:'room',userId:role,role};const host={};
  const browserIntl=timezone?{DateTimeFormat:function(locale,options){return new Intl.DateTimeFormat(locale,{...options,timeZone:options?.timeZone||timezone});}}:Intl;
  vm.runInNewContext(source,{window:host,document,Intl:browserIntl,setInterval:()=>1,clearInterval(){}});
  const view=host.createRoomSchedule({state,root,now:()=>current,isActive:()=>true,toast:message=>errors.push(message),openModal:(title,html)=>{dialog.open=true;document.querySelector('main').innerHTML=html;},rpc:async(name,args)=>{calls.push({name,args});if(name==='get_room_schedule')return pending?pending:row;row={...args};return row;}});
@@ -41,17 +41,27 @@ test('Kyiv editor uses winter/summer offsets and rejects DST gaps and repeated t
  for(const value of ['2027-03-28T03:30','2027-10-31T03:30']){const count=s.calls.length;await save(value);assert.equal(s.calls.length,count);assert.ok(s.document.querySelector('[role=status]').textContent);}
  s.view.dispose();
 });
-test('schedule shows only Kyiv time, preserving the stored instant',async()=>{
- const s=screen();s.setRow({starts_at:'2026-12-07T18:30:00.000Z',time_zone:'Europe/Oslo'});await s.view.refresh(true);
- const local=Intl.DateTimeFormat().resolvedOptions().timeZone;
- assert.match(s.root.textContent,/20:30 за Києвом/);assert.ok(!s.root.textContent.includes('Ваш час'));s.view.dispose();
-});
-
-test('players west and east of Kyiv see the same Kyiv appointment',async()=>{
- for(const [timezone,local] of [['Europe/Oslo','19:30'],['Europe/Istanbul','21:30']]){
-  const s=screen('player',timezone);s.setRow({starts_at:'2026-12-07T18:30:00.000Z'});await s.view.refresh(true);
-  assert.ok(!s.root.textContent.includes(local));assert.match(s.root.textContent,/20:30 за Києвом/);s.view.dispose();
+test('one UTC appointment displays in each browser system zone, regardless of the keeper zone',async()=>{
+ for(const [timezone,expected] of [['Europe/Kyiv','19:20'],['Europe/Oslo','18:20'],['Europe/Istanbul','20:20'],['America/New_York','12:20']]){
+  const s=screen('player',timezone);s.setRow({starts_at:'2026-12-07T17:20:00.000Z',time_zone:'Europe/Kyiv'});await s.view.refresh(true);
+  assert.ok(s.root.textContent.includes(expected));assert.ok(s.root.textContent.includes(new Intl.DateTimeFormat('uk',{timeZone:timezone}).resolvedOptions().timeZone));assert.match(s.root.textContent,/за вашим часом/);s.view.dispose();
  }
+});
+test('Game today expires at midnight in the viewer system zone',async()=>{
+ const s=screen('player','Europe/Oslo');s.setRow({starts_at:'2026-12-05T18:30:00.000Z',time_zone:'Europe/Kyiv'});
+ s.setTime('2026-12-05T22:30:00Z');await s.view.refresh(true);assert.match(s.root.textContent,/Гра сьогодні/);
+ s.setTime('2026-12-05T23:01:00Z');await s.view.refresh(true);assert.equal(s.root.hidden,true);s.view.dispose();
+});
+test('editor restores the keeper zone and previews the appointment in the browser zone',async()=>{
+ const s=screen('keeper','Europe/Oslo');s.setRow({starts_at:'2026-12-07T17:20:00.000Z',time_zone:'Europe/Kyiv'});await s.view.edit();
+ assert.equal(s.document.querySelector('input').value,'2026-12-07T19:20');
+ assert.match(s.document.querySelector('.schedule-system-time').textContent,/Europe\/Oslo/);
+ assert.match(s.document.querySelector('.schedule-local-preview').textContent,/18:20/);
+ s.document.querySelector('form').dispatchEvent(new s.window.Event('submit',{cancelable:true}));await flush();
+ assert.equal(s.calls.at(-1).args.starts_at,'2026-12-07T17:20:00.000Z');
+ s.setRow({starts_at:'2026-12-07T17:20:00.000Z',time_zone:'America/Chicago'});await s.view.edit();
+ assert.equal(s.document.querySelector('input').value,'2026-12-07T11:20');
+ assert.ok(s.document.querySelector('select [value="America/Chicago"]'));s.view.dispose();
 });
 
 test('explicit session times in other zones are preserved without date-specific overrides',async()=>{
