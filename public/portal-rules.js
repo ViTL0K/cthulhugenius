@@ -1,4 +1,43 @@
 function createPortalRules({ modal, openModal, supabase, escape }) {
+  const language = () => document.documentElement.lang || 'uk';
+  const t = text => window.cthLocale?.ui(text, language()) ?? text;
+  // Translate known built-in copy at display time, never the saved card or form values.
+  function translatedMarkup(html) {
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    function walk(node) {
+      if (node.nodeType === 3) {
+        const key = node.textContent.trim().replace(/\s+/g, ' ');
+        if (key) node.textContent = node.textContent.replace(node.textContent.trim(), t(key));
+      } else if (node.nodeType === 1 && !node.matches('input,textarea,script,style')) {
+        for (const attr of ['title', 'aria-label', 'alt', 'placeholder']) {
+          const value = node.getAttribute(attr);
+          if (value) {
+            const prefix = /^(\d+\. |Редагувати · )/.exec(value)?.[0] || '';
+            node.setAttribute(attr, prefix ? (/^\d/.test(prefix) ? prefix : t('Редагувати') + ' · ') + t(value.slice(prefix.length)) : t(value));
+          }
+        }
+        for (const child of [...node.childNodes]) walk(child);
+      } else if (node.nodeType === 1 && node.matches('input,textarea')) {
+        for (const attr of ['aria-label', 'placeholder']) {
+          const value = node.getAttribute(attr);if (value) node.setAttribute(attr, t(value));
+        }
+      }
+    }
+    walk(container);
+    return container.innerHTML;
+  }
+  function localizeSheetGuide() {
+    const guide = modal.querySelector('.rule-sheet-guide');
+    if (guide && window.createLocalizedSheet) window.createLocalizedSheet(guide).render(language());
+  }
+  function showModal(title, body, footer, kind) {
+    openModal(t(title), translatedMarkup(body), translatedMarkup(footer), kind);
+    localizeSheetGuide();
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(localizeSheetGuide).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
+  }
   const types = {
     str: 'СИЛ · Сила',
     con: 'СТА · Витривалість',
@@ -139,14 +178,14 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
           <div class="rule-grid">${privateCards.map(entry).join('')}</div></section>`
       : '';
     const publicSection = publicCards.length ? publicCards.map(entry).join('') : '<p class="muted">Карток поки немає.</p>';
-    openModal('Правила гри', status + `<div class="rule-grid rule-grid-public">${publicSection}</div>` + privateSection,
+    showModal('Правила гри', status + `<div class="rule-grid rule-grid-public">${publicSection}</div>` + privateSection,
       close + create, 'rules');
   }
 
   async function open() {
     canEdit = false;
     cards = [];
-    openModal('Правила гри',
+    showModal('Правила гри',
       '<p class="muted" data-rules-loading role="status">Завантажуємо правила…</p>', close, 'rules');
     const loading = modal.querySelector('[data-rules-loading]');
     try {
@@ -158,7 +197,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
     } catch (error) {
       if (!modal.open || !loading.isConnected) return;
       const retry = '<button class="btn" data-rule-action="retry">Спробувати ще раз</button>';
-      openModal('Правила гри', `<p class="rule-message" role="alert">${escape(error.message)}</p>`, retry + close, 'rules');
+      showModal('Правила гри', `<p class="rule-message" role="alert">${escape(error.message)}</p>`, retry + close, 'rules');
     }
   }
 
@@ -200,7 +239,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
         <div class="sheet-pdf-page rule-sheet-image" data-page="1">
           <img class="sheet-pdf-art" src="/assets/investigator-sheet-1.webp"
             alt="Перша сторінка листа дослідника із позначками полів" width="1035" height="1352" loading="lazy">
-          ${regions}${pins}
+          ${regions}<div class="sheet-pdf-layer"></div>${pins}
         </div>
         <ol class="rule-sheet-legend">${legend}</ol>
       </div>
@@ -233,7 +272,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
       : '';
     const access = card.visibility === 'keeper' ? '<p class="eyebrow rule-access">Лише для Вартового</p>' : '';
     const sheetGuide = card.id === 'first-game' ? renderSheetGuide() : '';
-    openModal(card.title, access + rollSection + sheetGuide + `<div class="rule-text">${renderText(card.body)}</div>`,
+    showModal(card.title, access + rollSection + sheetGuide + `<div class="rule-text">${renderText(card.body)}</div>`,
       back + close + edit, 'rules');
   }
 
@@ -256,7 +295,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
     if (!canEdit) return;
     const id = card?.id || crypto.randomUUID();
     const isPrivate = card?.visibility === 'keeper';
-    openModal(card ? 'Редагувати картку' : 'Створити картку', `
+    showModal(card ? 'Редагувати картку' : 'Створити картку', `
       <form id="portalRuleForm" data-id="${escape(id)}" data-revision="${card?.revision || 0}">
         <div class="field"><label for="ruleTitle">Назва</label>
           <input id="ruleTitle" name="title" type="text" maxlength="100" required autofocus></div>
@@ -285,7 +324,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
       : roll <= hard ? 'Високий успіх'
       : roll <= regular ? 'Звичайний успіх' : 'Провал';
     const result = button.closest('.rule-example').querySelector('output');
-    result.textContent = `Випало ${roll} · ${outcome}`;
+    result.textContent = `${t('Випало')} ${roll} · ${t(outcome)}`;
     result.classList.toggle('rule-roll-failure', roll > regular);
   }
 
@@ -311,7 +350,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
         break;
       case 'add-example': {
         const list = modal.querySelector('[data-rule-examples]');
-        list.insertAdjacentHTML('beforeend', exampleFields());
+        list.insertAdjacentHTML('beforeend', translatedMarkup(exampleFields()));
         list.lastElementChild.querySelector('select').focus();
         break;
       }
@@ -337,7 +376,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
   modal.addEventListener('input', ({ target }) => {
     if (target.name !== 'checkValue') return;
     target.closest('.rule-example-fields').querySelector('.rule-editor-thresholds').innerHTML =
-      target.validity.valid ? thresholdLabels(target.valueAsNumber) : '';
+      target.validity.valid ? translatedMarkup(thresholdLabels(target.valueAsNumber)) : '';
   });
 
   modal.addEventListener('submit', async event => {
@@ -349,7 +388,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
     const errorBox = form.querySelector('.rule-form-error');
     const title = form.elements.title.value.trim();
     if (!title) {
-      errorBox.textContent = 'Введи назву картки.';
+      errorBox.textContent = t('Введи назву картки.');
       errorBox.hidden = false;
       form.elements.title.focus();
       return;
@@ -376,7 +415,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
       renderList('Картку збережено.');
     } catch (error) {
       if (!form.isConnected) return;
-      errorBox.textContent = error.message;
+      errorBox.textContent = t(error.message);
       errorBox.hidden = false;
       save.disabled = false;
     }
