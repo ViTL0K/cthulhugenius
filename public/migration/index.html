@@ -292,7 +292,7 @@ body:has(#roomView.active){overflow:hidden}
 <link rel="stylesheet" href="/portal-rules.css?v=51">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=122"></script>
+<script src="/locale.js?v=123"></script>
 <script src="/sheet-print-labels.js?v=122"></script>
 <script src="/localized-sheet.js?v=122"></script>
 <style>
@@ -391,7 +391,7 @@ body:has(#roomView.active){overflow:hidden}
 window.__cthEntryReady=false;
 document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__cthEntryReady){e.preventDefault();const box=document.querySelector('#entryError');if(box){box.textContent='Модуль входу ще не завантажився. Онови сторінку; якщо повідомлення повториться, надішли цей текст.';box.hidden=false}}},true);
 </script>
-<script src="/migration-client.js?v=100"></script>
+<script src="/migration-client.js?v=123"></script>
 <script src="/portal-rules.js?v=52"></script>
 <script src="/portal-localization.js?v=115"></script>
 <script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=122"></script>
@@ -3556,7 +3556,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   applyNavigationLanguage();
   document.querySelectorAll('#joinForm .field,#joinForm .auth-navigation,#joinForm .auth-options,#joinForm .auth-remember').forEach(el=>el.hidden=true);
   $('#joinForm').classList.add('google-auth');
-  const signin=new URLSearchParams(location.search).get('signin');if(signin){$('#entryError').textContent=signin==='cancelled'?'Вхід скасовано.':'Не вдалося увійти через Google. Спробуй ще раз.';$('#entryError').hidden=false;history.replaceState(null,'',location.pathname);}
+  const signin=new URLSearchParams(location.search).get('signin');if(signin){const retry=Date.parse(new URLSearchParams(location.search).get('retry_at'));$('#entryError').textContent=signin==='database-limit'?uiText('Вичерпано денний ліміт бази Cloudflare. Дані збережені. Спробуй увійти після скидання ліміту:')+(Number.isFinite(retry)?' '+new Date(retry).toLocaleString():' 00:00 UTC'):signin==='cancelled'?'Вхід скасовано.':'Не вдалося увійти через Google. Спробуй ще раз.';$('#entryError').hidden=false;history.replaceState(null,'',location.pathname);}
   void fetch('/api/migration/entry',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{if(data?.quotes?.length){quotesData=data.quotes;paintQuote();}}).catch(()=>{});
   restoreEmailSession();
 })();

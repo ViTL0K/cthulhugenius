@@ -17,6 +17,7 @@ async function ensure(db) {
     await db.batch([
       db.prepare(`CREATE TABLE IF NOT EXISTS migration_records (seq INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT NOT NULL, record_id TEXT NOT NULL, game_id TEXT, owner_id TEXT, data TEXT NOT NULL, UNIQUE(table_name,record_id))`),
       db.prepare('CREATE INDEX IF NOT EXISTS migration_records_game ON migration_records(table_name,game_id)'),
+      db.prepare('CREATE INDEX IF NOT EXISTS migration_records_room_seq ON migration_records(table_name,game_id,seq)'),
       db.prepare('CREATE TABLE IF NOT EXISTS migration_file_chunks (path TEXT NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(path,part))')
     ]);
   })().catch(e=>{schemas.delete(db);throw e}));
@@ -67,7 +68,7 @@ function matches(row,filters=[]) {return filters.every(([op,key,value])=>{
   if(op==='not')return value===null?row[key]!=null:row[key]!==value;
   fail('Непідтримуваний фільтр.');
 });}
-async function rows(ctx,table) {
+async function rows(ctx,table,gameScope) {
   if(table==='account_roles'){admin(ctx);return (await ctx.db.prepare('SELECT * FROM account_roles').all()).results.map(r=>({...r,role:r.user_id===ctx.user.id?'admin':r.role==='admin'?'keeper':r.role}));}
   if(table==='games'){
     const {results}=await ctx.db.prepare('SELECT g.* FROM games g JOIN game_members m ON m.game_id=g.id WHERE m.user_id=?').bind(ctx.user.id).all();
@@ -75,11 +76,11 @@ async function rows(ctx,table) {
   }
   if(table==='game_members')return (await ctx.db.prepare('SELECT m.* FROM game_members m JOIN game_members own ON own.game_id=m.game_id WHERE own.user_id=?').bind(ctx.user.id).all()).results;
   if(!tables.has(table)||['boards','covers','files','rules'].includes(table))fail('Невідомий розділ.',404);
-  const data=(await raw(ctx,table)).filter(r=>visible(ctx,table,r));
+  const data=(await raw(ctx,table,gameScope)).filter(r=>visible(ctx,table,r));
   if(table==='room_messages'){
     // The existing table is retained: old public and direct chat remains readable.
     const found=await ctx.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='migration_room_messages'").first();
-    if(found){const {results}=await ctx.db.prepare('SELECT msg.* FROM migration_room_messages msg JOIN game_members own ON own.game_id=msg.game_id WHERE own.user_id=? AND (msg.recipient_id IS NULL OR msg.recipient_id=? OR msg.sender_id=?)').bind(ctx.user.id,ctx.user.id,ctx.user.id).all();
+    if(found){const {results}=await ctx.db.prepare('SELECT msg.* FROM migration_room_messages msg JOIN game_members own ON own.game_id=msg.game_id WHERE own.user_id=? AND (msg.recipient_id IS NULL OR msg.recipient_id=? OR msg.sender_id=?)'+(gameScope===undefined?'':' AND msg.game_id=?')).bind(ctx.user.id,ctx.user.id,ctx.user.id,...(gameScope===undefined?[]:[gameScope])).all();
       data.unshift(...results.map(r=>({...r,id:'legacy:'+r.id,seq:-r.id,visibility:r.recipient_id?'private':'all',created_at:'2026-11-01T00:00:00.000Z'})));}
   }
   return data;
@@ -100,7 +101,8 @@ async function query(ctx,q){
   const {table,op='select',filters=[],order=[],offset=0,limit=1000}=q;
   if(!Array.isArray(filters)||filters.length>20)fail('Некоректний запит.');
   if(op==='select'){
-    let data=(await rows(ctx,table)).filter(r=>matches(r,filters));
+    const gameFilter=filters.find(f=>Array.isArray(f)&&f[0]==='eq'&&f[1]==='game_id'&&typeof f[2]==='string');
+    let data=(await rows(ctx,table,gameFilter?.[2])).filter(r=>matches(r,filters));
     for(const [key,asc] of [...order].reverse())data.sort((a,b)=>a[key]===b[key]?0:(a[key]>b[key]?1:-1)*(asc?1:-1));
     data=data.slice(Math.max(0,offset),Math.max(0,offset)+Math.min(1000,Math.max(0,limit)));
     return data;
@@ -289,6 +291,7 @@ async function fileApi(ctx,request,url) {
   for(let i=0;i<chunkStatements.length;i+=20)await ctx.db.batch(chunkStatements.slice(i,i+20));
   await put(ctx,'files',{game_id:game,type,size:bytes.byteLength,created_at:now()},path);return json({data:{path}});
 }
+const transientSweeps=new WeakMap();
 async function realtime(ctx,request,input){
   const game=input.game;access(ctx,game);
   if(input.action==='send'){
@@ -309,12 +312,24 @@ async function realtime(ctx,request,input){
     await put(ctx,'presence',{game_id:game,payload:{...input.payload,user_id:ctx.user.id},created_at:now()},game+':'+ctx.user.id);return {status:'ok'};
   }
   const result={};
-  for(const table of input.tables||[])if(tables.has(table))result[table]=(await rows(ctx,table)).filter(r=>r.game_id===game);
+  result.cursors={};
+  for(const table of input.tables||[])if(tables.has(table)){
+    if(['game_events','room_messages','dice_rolls'].includes(table)){
+      const hasCursor=Object.hasOwn(input.cursors||{},table),after=input.cursors?.[table]??0;if(!Number.isSafeInteger(after)||after<0)fail('Некоректний курсор.');
+      const {results}=await ctx.db.prepare('SELECT seq,data FROM migration_records WHERE table_name=? AND game_id=? AND seq>? ORDER BY seq '+(hasCursor?'ASC':'DESC')+' LIMIT 200').bind(table,game,after).all();
+      const records=results.map(r=>({...JSON.parse(r.data),seq:r.seq}));
+      result[table]=(hasCursor?records:records.reverse()).filter(r=>visible(ctx,table,r));
+      result.cursors[table]=Math.max(after,...records.map(r=>r.seq));
+    }else result[table]=(await rows(ctx,table,game)).filter(r=>r.game_id===game);
+  }
   result.audioState=(await raw(ctx,'room_audio',game))[0]?.payload||null;
   result.broadcasts=(await raw(ctx,'broadcasts',game)).filter(r=>visible(ctx,'broadcasts',r));
   result.presence=(await raw(ctx,'presence',game)).filter(r=>visible(ctx,'presence',r));
   // Bound transient storage; persistent game history is untouched.
-  await ctx.db.prepare("DELETE FROM migration_records WHERE table_name IN ('broadcasts','presence') AND json_extract(data,'$.created_at') < ?").bind(new Date(Date.now()-120000).toISOString()).run();
+  let sweeps=transientSweeps.get(ctx.db);if(!sweeps){sweeps=new Map();transientSweeps.set(ctx.db,sweeps);}
+  if(Date.now()-(sweeps.get(game)||0)>60000){
+    await ctx.db.prepare("DELETE FROM migration_records WHERE table_name IN ('broadcasts','presence') AND game_id=? AND json_extract(data,'$.created_at') < ?").bind(game,new Date(Date.now()-120000).toISOString()).run();sweeps.set(game,Date.now());
+  }
   return result;
 }
 async function rulesApi(ctx,request,url){
@@ -419,5 +434,5 @@ export async function handleMigration(request,env){
     }
     if(url.pathname==='/api/migration/source-download'){admin(ctx);return Response.redirect('https://github.com/ViTL0K/cthulhugenius/archive/refs/heads/main.zip',302);}
     return json({error:'Сторінку не знайдено.'},404);
-  }catch(e){const path=new URL(request.url).pathname,message=e.status?e.message:'Не вдалося виконати запит. Спробуй ще раз.';const code=databaseErrorCode(e)||'DATABASE_ERROR';const diagnostic=path==='/api/migration/entry'?{code,...databaseRecovery(code),...(code==='DATABASE_ERROR'?{detail:safeDatabaseDetail(e)}:{})}:{};return json({data:null,error:path==='/api/migration/bridge'?{message}:message,...diagnostic},e.status||503);}
+  }catch(e){const path=new URL(request.url).pathname,message=e.status?e.message:'Не вдалося виконати запит. Спробуй ще раз.';const code=databaseErrorCode(e)||'DATABASE_ERROR';const diagnostic=path==='/api/migration/entry'?{code,...databaseRecovery(code),...(code==='DATABASE_ERROR'?{detail:safeDatabaseDetail(e)}:{})}:{};return json({data:null,error:path==='/api/migration/bridge'?{message,...(databaseErrorCode(e)?{code,...databaseRecovery(code)}:{})}:message,...diagnostic},e.status||503);}
 }

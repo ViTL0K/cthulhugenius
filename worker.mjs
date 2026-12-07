@@ -9,7 +9,7 @@ export default {
     if(url.pathname==='/api/site-health'&&['GET','HEAD'].includes(request.method))return (async()=>{
       const headers={'Cache-Control':'no-store'};
       if(!env.DB||typeof env.DB.prepare!=='function')return Response.json({ok:false,component:'database',code:'DATABASE_BINDING_MISSING'},{status:503,headers});
-      try{await env.DB.prepare('SELECT 1 AS ok').first();return Response.json({ok:true,component:'database'},{headers});}
+      try{await env.DB.prepare('SELECT 1 AS ok FROM site_users LIMIT 1').first();return Response.json({ok:true,component:'database'},{headers});}
       catch(error){const code=databaseErrorCode(error)||'DATABASE_ERROR';return Response.json({ok:false,component:'database',code,...databaseRecovery(code),...(code==='DATABASE_ERROR'?{detail:safeDatabaseDetail(error)}:{})},{status:503,headers});}
     })();
     if (url.pathname === '/api/site-version') return Response.json({version:env.CF_VERSION_METADATA?.id||'2026-12-06-portal-123'},{headers:{'Cache-Control':'no-store'}});

@@ -46,3 +46,8 @@ test('unverified profiles and expired OAuth state never reach the account databa
  await google({sub:'google-alice',email:'alice@example.com',email_verified:false,name:'Alice'},async()=>assert.equal((await worker.fetch(callback(),authEnv(f,db))).status,503));
  const bad=new Request(origin+'/api/migration/auth/google/callback?state=wrong&code=test',{headers:{Cookie:'__Host-poklik-oauth='+oauthState+'.'+verifier}});const r=await worker.fetch(bad,authEnv(f,db));assert.equal(r.status,303);assert.match(r.headers.get('Location'),/signin=expired/);
 });
+
+test('a daily D1 limit returns users to a readable login notice with the reset time and no session',async()=>{
+ const f=setup(),db={prepare(){return {bind(){return this;},async all(){throw new Error("Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue.");}};}};
+ await google({sub:'google-alice',email:'alice@example.com',email_verified:true,name:'Alice'},async()=>{const r=await worker.fetch(callback(),authEnv(f,db));assert.equal(r.status,303);const target=new URL(r.headers.get('Location'),origin);assert.equal(target.pathname,'/migration/');assert.equal(target.searchParams.get('signin'),'database-limit');assert.ok(Date.parse(target.searchParams.get('retry_at'))>Date.now());assert.doesNotMatch(r.headers.get('Set-Cookie'),/__Host-poklik-session=/);});
+});

@@ -1,9 +1,12 @@
 /* Original portal API adapted to the existing Google session and D1 Worker. */
 (()=>{
+  let limited=null;
   async function request(input,signal){
+    if(limited&&Date.now()<Date.parse(limited.retry_at))return {data:null,error:limited};
+    limited=null;
     try{
       const r=await fetch('/api/migration/bridge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal,cache:'no-store'});
-      const result=await r.json();if(!r.ok&&!result.error)result.error={message:'Не вдалося виконати запит.'};return result;
+      const result=await r.json();if(!r.ok&&!result.error)result.error={message:'Не вдалося виконати запит.'};if(['DATABASE_DAILY_READ_LIMIT','DATABASE_DAILY_WRITE_LIMIT'].includes(result.error?.code)&&Number.isFinite(Date.parse(result.error.retry_at))){limited={...result.error,message:'Вичерпано денний ліміт бази Cloudflare. Доступ відновиться після '+new Date(result.error.retry_at).toLocaleString()+'.'};result.error=limited;}return result;
     }catch(e){return {data:null,error:{message:e.message}};}
   }
   class Query {
@@ -43,15 +46,20 @@
   function rpc(name,args={}){const task={then:(a,b)=>request({kind:'rpc',name,args},task.signal).then(a,b),abortSignal(signal){task.signal=signal;return task;}};return task;}
   const channels=new Set();
   class Channel {
-    constructor(name,options){this.name=name;this.options=options;this.handlers=[];this.snapshots=new Map();this.broadcasts=new Set();this.presence={};this.closed=false;}
+    constructor(name,options){this.name=name;this.options=options;this.handlers=[];this.snapshots=new Map();this.cursors={};this.broadcasts=new Set();this.presence={};this.closed=false;}
     on(type,filter,callback){this.handlers.push({type,filter,callback});return this;}
     game(){return /[a-f0-9-]{36}/.exec(this.name)?.[0]||this.handlers.map(h=>/game_id=eq\.([a-f0-9-]{36})/.exec(h.filter.filter||'')?.[1]).find(Boolean);}
     async poll(){
       if(this.closed||this.busy||document.hidden||!this.game())return;this.busy=true;
       try{
         const tables=[...new Set(this.handlers.filter(h=>h.type==='postgres_changes').map(h=>h.filter.table))];
-        const {data,error}=await request({kind:'realtime',game:this.game(),tables});if(error||this.closed)return;
-        for(const table of tables){const list=data[table]||[];const next=new Map(list.map(r=>[r.id,JSON.stringify(r)]));const old=this.snapshots.get(table);
+        const {data,error}=await request({kind:'realtime',game:this.game(),tables,cursors:this.cursors});if(error||this.closed)return;
+        for(const table of tables){const list=data[table]||[];
+          if(Number.isSafeInteger(data.cursors?.[table])){
+            if(Object.hasOwn(this.cursors,table))for(const row of list)for(const h of this.handlers.filter(h=>h.type==='postgres_changes'&&h.filter.table===table&&(h.filter.event==='*'||h.filter.event==='INSERT')))h.callback({eventType:'INSERT',new:row,old:{}});
+            this.cursors[table]=data.cursors[table];continue;
+          }
+          const next=new Map(list.map(r=>[r.id,JSON.stringify(r)]));const old=this.snapshots.get(table);
           if(old)for(const h of this.handlers.filter(h=>h.type==='postgres_changes'&&h.filter.table===table)){
             for(const row of list){const type=old.has(row.id)?old.get(row.id)!==next.get(row.id)?'UPDATE':null:'INSERT';if(type&&(h.filter.event==='*'||h.filter.event===type))h.callback({eventType:type,new:row,old:old.has(row.id)?JSON.parse(old.get(row.id)): {}});}
             for(const [id,value] of old)if(!next.has(id)&&(h.filter.event==='*'||h.filter.event==='DELETE'))h.callback({eventType:'DELETE',old:JSON.parse(value),new:{}});

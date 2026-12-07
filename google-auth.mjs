@@ -62,6 +62,8 @@ async function startSignIn(env) {
 }
 
 function diagnostic(stage, code) {
+  const recovery=databaseRecovery(code);
+  if(recovery.retry_at)return redirect(landingPath+'?signin=database-limit&retry_at='+encodeURIComponent(recovery.retry_at),[cookie(flowCookie,'',0)]);
   return Response.json(
     { error: 'Не вдалося завершити вхід.', stage, ...(code?{code,...databaseRecovery(code)}:{}) },
     { status: 503, headers: { ...noStore, 'Set-Cookie': cookie(flowCookie, '', 0) } },
