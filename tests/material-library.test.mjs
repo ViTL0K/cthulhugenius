@@ -110,3 +110,17 @@ test('named image materials persist their type, enforce access and remain leaf c
  card=(await f.edit(card,{kind:'entry',body:'Тепер повний матеріал'})).card;assert.equal(card.kind,'entry');assert.equal(f.DB.db.prepare('SELECT COUNT(*) AS n FROM room_material_types').get().n,0);
  const another=(await f.create({...input,title:'Інша мапа'})).card;assert.equal(another.kind,'image');await f.call('keeper','/cards/'+folder.id,'DELETE',{revision:folder.revision});assert.equal(f.DB.db.prepare('SELECT COUNT(*) AS n FROM room_material_types').get().n,0);
 });
+
+test('keeper folder counts reflect revealed/hidden children without exposing hidden totals to players',async()=>{
+ const f=setup(),folder=(await f.create({title:'House',kind:'category',audience:'all'})).card;
+ await f.create({title:'Public',kind:'entry',parent_id:folder.id,audience:'all'});await f.create({title:'Selected',kind:'entry',parent_id:folder.id,audience:'selected',targets:['alice']});await f.create({title:'Hidden',kind:'entry',parent_id:folder.id,audience:'hidden'});
+ assert.deepEqual((await f.call('keeper')).cards[0].child_counts,{open:2,hidden:1});assert.equal((await f.call('alice')).cards[0].child_counts,undefined);assert.equal((await f.call('bob')).cards[0].child_counts,undefined);
+});
+
+test('new-material notification metadata includes only cards readable through every ancestor',async()=>{
+ const f=setup(),folder=(await f.create({title:'Secret folder',kind:'category',audience:'hidden'})).card;
+ const child=(await f.create({title:'Secret clue',parent_id:folder.id,kind:'entry',audience:'all'})).card;
+ assert.ok(!(await f.call('alice')).availableMaterials.some(card=>card.id===child.id));
+ await f.edit(folder,{audience:'selected',targets:['alice']});
+ assert.ok((await f.call('alice')).availableMaterials.some(card=>card.id===child.id));assert.ok(!(await f.call('bob')).availableMaterials.some(card=>card.id===child.id));
+});

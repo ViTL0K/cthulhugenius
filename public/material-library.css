@@ -149,3 +149,6 @@ dialog.material-image-viewer[open]{display:flex;flex-direction:column}
 .material-image-embedded .material-image-toolbar>strong{max-width:100%;overflow-wrap:anywhere}
 .material-image-embedded .material-image-controls{flex-wrap:wrap;min-width:0}
 .material-image-embedded .material-image-controls input[type=range]{max-width:110px}
+.library-child-count{display:block;text-align:center;margin:5px 0;color:var(--muted);font:600 12px/1.5 system-ui}
+.private-unread{background:var(--gold,#d9b45f);color:#17201a;border:0;border-radius:999px;padding:4px 9px;font:700 12px system-ui;cursor:pointer;white-space:nowrap}
+.private-unread[hidden]{display:none}

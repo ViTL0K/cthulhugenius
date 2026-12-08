@@ -110,7 +110,9 @@ export async function handleMaterialLibrary(request,ctx,url){
   const params=[game,parent,...(keeper?[]:[ctx.user.id]),...(category===null?[]:[category]),page*48];const {results}=await db.prepare(sql).bind(...params).all();
   const crumbs=[];let p=parentRow;while(p){crumbs.unshift({id:p.id,title:p.title});p=p.parent_id?map.get(p.parent_id):null;}
   const players=keeper?(await db.prepare("SELECT user_id,display_name FROM game_members WHERE game_id=? AND role='player' ORDER BY joined_at").bind(game).all()).results:[];
-  return json({version,canEdit:keeper,parent:clean(parentRow,keeper),crumbs,cards:results.slice(0,48).map(r=>clean(r,keeper)),page,hasMore:results.length>48,categories:categoryRows.map(r=>r.category).sort(),players,legacyAvailable:keeper&&map.size===0});
+  const counts=new Map();if(keeper)for(const child of map.values()){const count=counts.get(child.parent_id)||{open:0,hidden:0};count[child.audience==='hidden'?'hidden':'open']++;counts.set(child.parent_id,count);}
+  const availableMaterials=[...map.values()].filter(card=>mayReadMaterial(map,card,ctx.user.id,keeper)).map(card=>({id:card.id,title:card.title}));
+  return json({version,availableMaterials,canEdit:keeper,parent:clean(parentRow,keeper),crumbs,cards:results.slice(0,48).map(r=>({...clean(r,keeper),...(keeper&&r.kind==='category'?{child_counts:counts.get(r.id)||{open:0,hidden:0}}:{})})),page,hasMore:results.length>48,categories:categoryRows.map(r=>r.category).sort(),players,legacyAvailable:keeper&&map.size===0});
  }
  if(request.method==='POST'&&tail==='move'){
   const data=await request.json(),parent=data.parent_id||null;const sorted=(await db.prepare('SELECT id,revision,sort_order FROM room_material_cards WHERE game_id=? AND parent_id IS ? ORDER BY sort_order,id').bind(game,parent).all()).results;

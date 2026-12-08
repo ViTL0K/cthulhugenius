@@ -17,3 +17,14 @@ test('room members share audio; audio position survives broadcast cleanup and st
  assert.equal((await bridge('keeper',{kind:'realtime',game:otherGame,tables:[]})).data.audioState,null);
  assert.equal((await bridge('keeper',{...command,payload:{...command.payload,track:{...track,position:-1}}})).status,400);assert.equal((await bridge('alice',{kind:'realtime',game,tables:[]})).data.audioState.track.position,90);
 });
+
+test('playlist additions and removals persist for disconnected members after broadcasts expire',async()=>{
+ const f=setup();const bridge=async(user,input)=>{const res=await worker.fetch(new Request(origin+'/api/migration/bridge',{method:'POST',headers:{Origin:origin,Cookie:'__Host-poklik-session='+f.tokens[user],'Content-Type':'application/json'},body:JSON.stringify(input)}),f.env);return {status:res.status,...await res.json()};};
+ const track={kind:'video',id:'ab_def-1234',label:'Rain'},other={kind:'video',id:'bc_def-1234',label:'Wind'};
+ const send=(action,track)=>bridge('alice',{kind:'realtime',action:'send',game,event:'audio-state',payload:{action,track}});
+ await send('add',track);await send('add',other);await send('play',other);await send('remove',track);
+ f.DB.db.prepare("DELETE FROM migration_records WHERE table_name='broadcasts'").run();
+ for(const user of ['bob','keeper']){const result=await bridge(user,{kind:'realtime',game,tables:[]});assert.equal(result.data.audioCatalog.length,2);assert.equal(result.data.audioCatalog.find(r=>r.track.id===track.id).removed,true);assert.equal(result.data.audioCatalog.find(r=>r.track.id===other.id).removed,false);assert.equal(result.data.audioState.track.id,other.id);}
+ assert.deepEqual((await bridge('keeper',{kind:'realtime',game:otherGame,tables:[]})).data.audioCatalog,[]);
+ await send('add',track);assert.equal((await bridge('bob',{kind:'realtime',game,tables:[]})).data.audioCatalog.find(r=>r.track.id===track.id).removed,false);
+});

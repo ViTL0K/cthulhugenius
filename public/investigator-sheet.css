@@ -30,3 +30,8 @@ body .sheet-pdf-page .sheet-pdf-text:autofill {
   background-clip: text !important;
   box-shadow: none !important;
 }
+
+.sheet-resource-steps{position:absolute;z-index:4;display:flex;flex-direction:column;pointer-events:auto}
+.sheet-resource-steps button{display:flex;align-items:center;justify-content:center;flex:1;min-height:0;padding:0;border:0;border-radius:0;background:#e9d5b390;color:#332719;font:700 .65cqw/1 system-ui;cursor:pointer}
+.sheet-resource-steps button:hover,.sheet-resource-steps button:focus-visible{background:#d4b36e}
+.sheet-pdf-field[data-resource-current]{padding-right:1.4cqw!important}

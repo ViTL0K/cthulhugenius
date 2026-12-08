@@ -302,6 +302,10 @@ async function realtime(ctx,request,input){
     if(input.event==='audio-state'){
       const current=(await raw(ctx,'room_audio',game))[0]?.payload;
       try{payload=normalizeAudioCommand(input.payload,ctx.user.id,Math.max(Date.now(),(current?.sent_at||0)+1));}catch(error){fail(error.message);}
+      if(!payload.recipient&&['add','remove'].includes(payload.action)){
+        const trackKey=game+':'+payload.track.kind+':'+(payload.track.spotifyType||'')+':'+payload.track.id;
+        await put(ctx,'room_audio_tracks',{game_id:game,track:payload.track,removed:payload.action==='remove',command_id:payload.command_id,sent_at:payload.sent_at},trackKey);
+      }
       if(payload.recipient){const target=await ctx.db.prepare('SELECT user_id FROM game_members WHERE game_id=? AND user_id=?').bind(game,payload.recipient).first();if(!target)fail('Одержувача немає в кімнаті.');}
       if(!payload.recipient&&['play','pause','seek','stop'].includes(payload.action))await put(ctx,'room_audio',{game_id:game,payload,created_at:now()},game);
       if(!payload.recipient&&payload.action==='remove'&&current?.track?.id===payload.track.id&&current?.track?.kind===payload.track.kind)await put(ctx,'room_audio',{game_id:game,payload,created_at:now()},game);
@@ -322,6 +326,7 @@ async function realtime(ctx,request,input){
       result.cursors[table]=Math.max(after,...records.map(r=>r.seq));
     }else result[table]=(await rows(ctx,table,game)).filter(r=>r.game_id===game);
   }
+  result.audioCatalog=await raw(ctx,'room_audio_tracks',game);
   result.audioState=(await raw(ctx,'room_audio',game))[0]?.payload||null;
   result.broadcasts=(await raw(ctx,'broadcasts',game)).filter(r=>visible(ctx,'broadcasts',r));
   result.presence=(await raw(ctx,'presence',game)).filter(r=>visible(ctx,'presence',r));

@@ -16,3 +16,12 @@ test('a paused YouTube snapshot cues at its saved time without starting playback
  const source=html.slice(html.indexOf('  function cueYouTubeTrack('),html.indexOf('  function loadYTTrack(')),calls=[],nodes={};const state={audioPlayerReady:true,audioPlaying:false,audioPendingTrack:{kind:'video',id:'ab_def-1234',position:45,startedAt:0},audioPlayer:{cueVideoById:d=>calls.push(['cue',d]),loadVideoById:d=>calls.push(['play',d])}};
  const ctx=vm.createContext({state,Date,$:id=>nodes[id]??={replaceChildren(){}},applyAudioVolume(){},audioTimeline:{stopSpotify(){}}});vm.runInContext(source+';cueYouTubeTrack();',ctx);assert.equal(calls[0][0],'cue');assert.equal(calls[0][1].startSeconds,45);
 });
+
+test('durable catalog removes a missed deletion and blocks stale add/play broadcasts',async()=>{
+ const source=html.slice(html.indexOf('  function audioTrackKey('),html.indexOf("  $('#audioListenHere').onclick"));
+ const removed={kind:'video',id:'ab_def-1234'},kept={kind:'video',id:'bc_def-1234'};let pauses=0,loads=0;
+ const state={gameId:'room',userId:'bob',members:[{user_id:'alice'}],audioTracks:[removed,kept],audioSharedTrack:removed,audioCommandAt:0};
+ const ctx=vm.createContext({state,Date,pauseRoomAudio:()=>pauses++,saveAudioTracks(){},renderAudioTrackList(){},refreshMemberNames:async()=>{},audioTimeline:{},playTrackLocally:()=>loads++});vm.runInContext(source,ctx);
+ ctx.receiveAudioCatalog([{track:removed,removed:true,sent_at:100},{track:kept,removed:false,sent_at:90}]);assert.equal(state.audioTracks.length,1);assert.equal(state.audioTracks[0].id,kept.id);assert.equal(state.audioSharedTrack,null);assert.equal(pauses,1);
+ for(const action of ['add','play'])await ctx.receiveRoomAudio({action,track:removed,user_id:'alice',sent_at:99,command_id:action},'room');assert.equal(state.audioTracks.length,1);assert.equal(loads,0);
+});

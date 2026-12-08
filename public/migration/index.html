@@ -292,7 +292,7 @@ body:has(#roomView.active){overflow:hidden}
 <link rel="stylesheet" href="/portal-rules.css?v=51">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=124"></script>
+<script src="/locale.js?v=126"></script>
 <script src="/sheet-print-labels.js?v=122"></script>
 <script src="/localized-sheet.js?v=122"></script>
 <style>
@@ -305,12 +305,12 @@ body:has(#roomView.active){overflow:hidden}
 </style>
 <link rel="stylesheet" href="/migration-restored.css?v=95">
 <link rel="icon" href="/favicon.ico?v=97" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=97"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=97">
-<link rel="stylesheet" href="/portal-fonts.css?v=102"><link rel="stylesheet" href="/material-library.css?v=117"><script defer src="/portal-fonts.js?v=102"></script>
+<link rel="stylesheet" href="/portal-fonts.css?v=102"><link rel="stylesheet" href="/material-library.css?v=126"><script defer src="/portal-fonts.js?v=102"></script>
 <link rel="stylesheet" href="/portal-appearance.css?v=114"><script defer src="/portal-appearance.js?v=102"></script>
 <link rel="stylesheet" href="/portal-tour.css?v=99"><script defer src="/portal-tour.js?v=99"></script>
 <link rel="stylesheet" href="/portal-room.css?v=115">
 <style>body[data-admin-embedded] main.app,body[data-admin-embedded] #siteUpdateNotice,body[data-admin-embedded] [data-action="site-management"]{display:none!important}body[data-admin-embedded]{min-height:100dvh}body[data-admin-embedded] dialog:not(.library-editor):not(.library-access-popup){width:calc(100vw - 12px);max-width:none;max-height:calc(100dvh - 12px);margin:auto}body[data-admin-embedded] dialog.library-browser{height:calc(100dvh - 12px)}body[data-admin-embedded]:has(dialog[open]) #embedded-editor-status{display:none}#embedded-editor-status{padding:24px;color:var(--muted)}</style>
-<link rel="stylesheet" href="/investigator-sheet.css?v=103">
+<link rel="stylesheet" href="/investigator-sheet.css?v=126">
 </head>
 <body>
 <main class="app">
@@ -391,14 +391,16 @@ body:has(#roomView.active){overflow:hidden}
 window.__cthEntryReady=false;
 document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__cthEntryReady){e.preventDefault();const box=document.querySelector('#entryError');if(box){box.textContent='Модуль входу ще не завантажився. Онови сторінку; якщо повідомлення повториться, надішли цей текст.';box.hidden=false}}},true);
 </script>
-<script src="/migration-client.js?v=123"></script>
+<script src="/migration-client.js?v=126"></script>
 <script src="/rules-locales.js?v=125"></script>
 <script src="/portal-rules.js?v=125"></script>
 <script src="/portal-localization.js?v=115"></script>
+<script src="/check-random.js?v=126"></script>
+<script src="/room-feedback.js?v=126"></script>
 <script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=124"></script>
 
 <script src="/material-image-viewer.js?v=117"></script>
-<script src="/material-library.js?v=116"></script>
+<script src="/material-library.js?v=126"></script>
 <script src="/audio-timeline.js?v=108"></script>
 <script>
 (()=>{
@@ -413,9 +415,10 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   const state={name:localStorage.getItem('cth-name')||'',email:localStorage.getItem('cth-email')||'',role:'player',accountRole:'player',code:localStorage.getItem('cth-code')||'CTH-1926',zoom:1,theme:localStorage.getItem('cth-theme')||'stone',palette:localStorage.getItem('cth-palette')||'night',activeScene:0,scenes:legacyScenes,clues:legacyClues,notes:readJSON('cth-notes',[]),rolls:readJSON('cth-rolls',[]),games:readJSON('cth-games',[]),gameId:localStorage.getItem('cth-game-id')||'',pendingClueFile:null,cloud:true,userId:null,roomSub:null,preparedSheetSub:null,saveTimer:null,remoteRefresh:false,members:[],messages:[],presence:{},sheetOwnerId:null,activePreparedSheetId:'',markerChannel:null,markerSymbol:"",markerCooldownUntil:0,markerCooldownTimer:null,audioTracks:readJSON('cth-audio-tracks',[]),audioIndex:-1,audioPlayer:null,audioPendingTrack:null,audioApiPromise:null,audioVolume:Number(localStorage.getItem('cth-audio-volume')||50),audioSharedTrack:null,audioPlaying:false};
   if(!state.games.length){state.games=[{id:'north-archive',title:'Північний архів',code:localStorage.getItem('cth-code')||'CTH-1926',description:'Поточна пригода',scenes:legacyScenes,clues:legacyClues}];state.gameId='north-archive';safeStore('cth-games',JSON.stringify(state.games));safeStore('cth-game-id',state.gameId)}
   let activeGame=state.games.find(g=>g.id===state.gameId)||state.games[0];state.gameId=activeGame.id;state.scenes=activeGame.scenes||legacyScenes;state.clues=activeGame.clues||legacyClues;state.code=activeGame.code||state.code;
+  const privateNotices=window.createPrivateChatNotices({state,storage:localStorage,translate:key=>uiText(key),onOpen:()=>renderPrivateThread()});
   let directCursor=0,directGeneration=0,privateView='';
   const modal=$('#modal');
-  const structuredMaterials=window.createRoomMaterialLibrary({mount:$('#structuredMaterialsMount'),onOpenMap:()=>roomExtras.openMap(),onError:message=>toast(message),isActive:()=>$('#roomView').classList.contains('active'),onCount:count=>{$('#clueCount').textContent=count;}});
+  const structuredMaterials=window.createRoomMaterialLibrary({mount:$('#structuredMaterialsMount'),onOpenMap:()=>roomExtras.openMap(),onError:message=>toast(message),onNotify:message=>toast(message),isActive:()=>$('#roomView').classList.contains('active'),onCount:count=>{$('#clueCount').textContent=count;}});
   let interfaceLanguage=localStorage.getItem('cth-interface-language')||'uk';
   if(!['uk','ru','en'].includes(interfaceLanguage))interfaceLanguage='uk';
   const locale=window.cthLocale;
@@ -1461,7 +1464,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     await flushSceneSave();
     if(!current())return;
     pauseRoomAudio(false);
-    audioTimeline.reset();state.audioSharedTrack=null;state.audioController=null;state.audioPosition=0;state.audioCommandAt=0;state.audioLastCommand='';
+    audioTimeline.reset();state.audioSharedTrack=null;state.audioController=null;state.audioPosition=0;state.audioCommandAt=0;state.audioLastCommand='';state.audioRemoved={};
     state.audioTracks=readJSON('cth-audio-tracks:'+gameId,[]);state.audioIndex=-1;renderAudioTrackList();
 
     const signal=AbortSignal.timeout(12000);
@@ -1556,6 +1559,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
           }
         }
       })
+      .on('broadcast',{event:'audio-catalog'},({payload})=>{if(state.gameId===gameId)receiveAudioCatalog(payload)})
       .on('broadcast',{event:'audio-state'},({payload})=>{if(state.gameId===gameId)void receiveRoomAudio(payload,gameId)})
       .on('presence',{event:'sync'},()=>renderPresence())
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'game_events',filter:'game_id=eq.'+gameId},async payload=>{if(state.gameId!==gameId)return;if(payload.new?.event_type==='character-sheet-assigned'&&state.role==='player'){const {data}=await supabase.from('game_character_sheets').select('id').eq('game_id',gameId).eq('assigned_user_id',state.userId).maybeSingle();if(data)toast('Ведучий призначив тобі персонажа. Відкрий «Лист персонажа».')}else if(payload.new?.event_type==='scenes-updated'){if(state.role==='player')schedulePlayerBoardRefresh(gameId)}else if(payload.new?.event_type==='materials-updated'){await updateRoomClues(gameId).catch(()=>{})}else if(['messages-cleared','rolls-cleared'].includes(payload.new?.event_type)){if(payload.new.event_type==='messages-cleared'){resetDirectHistory();state.messages=[];displayedPublicRolls.clear();$('#publicLog').innerHTML='';$('#privateLog').innerHTML=''}else{state.rolls=[];displayedPublicRolls.clear();$$('#publicLog .message.diceroll').forEach(row=>row.remove());renderRollHistory()}}else if(['member-joined','member-updated','member-removed','cover-updated'].includes(payload.new?.event_type)){const {data}=await supabase.from('game_members').select('user_id,display_name,role').eq('game_id',gameId);if(data&&state.gameId===gameId){if(data.some(member=>member.user_id===state.userId))applyMemberNames(data,gameId);else void refreshRoomFromDatabase()}if(payload.new?.event_type==='cover-updated'){const {data:game}=await supabase.from('games').select('id,cover_data').eq('id',gameId).maybeSingle();const current=state.games.find(g=>g.id===gameId);if(current&&game)current.cover_data=game.cover_data||'';updateName()}}})
@@ -1970,7 +1974,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     status.dataset.rolling='true';
     status.textContent='Кидаю…';
     try{
-      const result=rollDie(100);
+      const result=rollCheckValue(target);
       const roll=makeCheckRoll(name,result,target,'all');
       const text=locale.formatRoll(roll,activeSheetLanguage());
       const saving=flushOpenSheet?.();
@@ -2180,6 +2184,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 
     modal.classList.add('sheet-modal');
     const body=$('#modalBody'), pageWrap=$('.sheet-pdf-pages');
+    window.installSheetResourceControls(pageWrap);
     const layout=window.createLocalizedSheet(pageWrap);
     const wrappingFields=[...pageWrap.querySelectorAll('.sheet-wrapping-field')];
     const fitWrappingFields=()=>wrappingFields.forEach(fitSheetText);
@@ -2230,6 +2235,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
         .forEach((selector,i)=>body.querySelector(selector).textContent=copy[i]);
       const notes=body.querySelector('.sheet-pdf-actions [data-action="notes"]');
       if(notes)notes.textContent=locale.text('notes',lang)+' · '+state.notes.length;
+      for(const control of body.querySelectorAll('[data-resource-step]'))control.setAttribute('aria-label',uiText(Number(control.dataset.resourceStep)>0?'Збільшити на 1':'Зменшити на 1',lang)+' · '+locale.text(control.dataset.resourceName,lang));
       for(const node of body.querySelectorAll('[data-sheet-ui]'))node.textContent=uiText(node.dataset.sheetUi,lang);
       settings.querySelector('.portrait-editor-preview img').alt=uiText('Попередній перегляд портрета',lang);
       setSaveStatus(saveStatus.dataset.message||'');
@@ -2750,6 +2756,15 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     setAudioStatus(uiText('На паузі'));
     if(share)sendRoomAudio('pause',{...state.audioSharedTrack,position:state.audioPosition});
   }
+  function audioTrackKey(track){return [track?.kind,track?.spotifyType||'',track?.id].join(':')}
+  function receiveAudioCatalog(rows){
+    const removed={};for(const row of rows)if(row.removed)removed[audioTrackKey(row.track)]=row.sent_at;
+    state.audioRemoved=removed;
+    state.audioTracks=state.audioTracks.filter(track=>!removed[audioTrackKey(track)]);
+    for(const row of rows)if(!row.removed&&!state.audioTracks.some(track=>audioTrackKey(track)===audioTrackKey(row.track)))state.audioTracks.push(row.track);
+    if(state.audioSharedTrack&&removed[audioTrackKey(state.audioSharedTrack)]){pauseRoomAudio(false);state.audioSharedTrack=null;state.audioPosition=0;}
+    state.audioIndex=state.audioTracks.findIndex(track=>audioTrackKey(track)===audioTrackKey(state.audioSharedTrack));saveAudioTracks();renderAudioTrackList();
+  }
   async function receiveRoomAudio(payload,gameId=state.gameId){
     if(!payload||payload.user_id===state.userId&&!payload.restore||(payload.recipient&&payload.recipient!==state.userId))return;
     if(payload.restore&&payload.user_id===state.userId&&state.audioPendingCommands)return;
@@ -2759,6 +2774,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       if(state.gameId!==gameId||!state.members.some(m=>m.user_id===payload.user_id))return;
     }
     if(!Number.isFinite(payload.sent_at))return;
+    if(payload.track&&state.audioRemoved?.[[payload.track.kind,payload.track.spotifyType||'',payload.track.id].join(':')]>=payload.sent_at&&payload.action!=='remove')return;
     if(payload.command_id&&payload.command_id===state.audioLastCommand){state.audioCommandAt=Math.max(state.audioCommandAt||0,payload.sent_at);return;}
     if(payload.sent_at<(state.audioCommandAt||0))return;state.audioLastCommand=payload.command_id;
     if(['play','pause','seek','stop','remove'].includes(payload.action)){
@@ -2806,6 +2822,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const track=state.audioTracks[index];if(!track)return;
     const current=state.audioSharedTrack?.id===track.id&&state.audioSharedTrack?.kind===track.kind;
     if(current){pauseRoomAudio();state.audioSharedTrack=null;state.audioPosition=0;}
+    state.audioRemoved??={};state.audioRemoved[audioTrackKey(track)]=Date.now();
     sendRoomAudio('remove',track);
     state.audioTracks.splice(index,1);state.audioIndex=-1;
     saveAudioTracks();renderAudioTrackList();setAudioStatus('Трек видалено.');
@@ -3073,6 +3090,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     box.replaceChildren();
     state.messages.filter(row=>row.visibility!=='all').sort(chatOrder).forEach(renderCloudMessage);
     if(follow)box.scrollTop=box.scrollHeight;else box.scrollTop=top;
+    privateNotices.sync();
   }
   function chatOrder(a,b){return Date.parse(a.created_at)-Date.parse(b.created_at)||String(a.id).localeCompare(String(b.id))}
   async function roomHistory(table,gameId){
@@ -3324,12 +3342,13 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(result<=Math.floor(target/2))return 'hard';
     return result<=target?'regular':'failure';
   }
+  const rollCheckValue=window.createCheckRandom({integer:rollDie,classify:classifyRoll});
   function makeCheckRoll(label,result,target,visibility){
     return {count:1,sides:100,values:[result],total:result,visibility,
       check:{...locale.identify(label),target,outcomeId:classifyRoll(result,target)}};
   }
   function rollCheck(target=50,skill='Перевірка'){
-    return performRoll(makeCheckRoll(skill,rollDie(100),target));
+    return performRoll(makeCheckRoll(skill,rollCheckValue(target),target));
   }
   function rollScene(){const count=Math.max(1,Math.min(20,Number($('#diceCount').value)||1));const selectedSides=Number($('#diceSides').value);const sides=[4,6,8,10,12,20,100].includes(selectedSides)?selectedSides:100;const values=Array.from({length:count},()=>rollDie(sides));const total=values.reduce((a,b)=>a+b,0);performRoll({count,sides,values,total})}
   function rpcMissing(error){return error.code==='PGRST202'||error.code==='42883'}
@@ -3400,7 +3419,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(row.visibility==='all')markKeeperMessage(node,row.sender_id);
     if(member?.role==='keeper'&&/^Ведучий (?:закрив доступ до|відкрив для вас матеріал|відкрив) «/.test(row.body))node.classList.add('system');
   }
-  function doRoll(){const target=Math.max(1,Math.min(99,parseInt($('#targetValue').value||'50',10)));const result=rollDie(100);const success=result<=Math.floor(target/5)?'Екстремальний успіх':result<=Math.floor(target/2)?'Важкий успіх':result<=target?'Успіх':'Невдача';const out=$('#rollOutput');out.innerHTML=`<strong>${result}</strong><div>${success} · ціль ${target}</div>`;appendMsg('public',`Перевірка d100: ${result} проти ${target} — ${success.toLowerCase()}.`,'Кубики')}
+  function doRoll(){const target=Math.max(1,Math.min(99,parseInt($('#targetValue').value||'50',10)));const result=rollCheckValue(target);const success=result<=Math.floor(target/5)?'Екстремальний успіх':result<=Math.floor(target/2)?'Важкий успіх':result<=target?'Успіх':'Невдача';const out=$('#rollOutput');out.innerHTML=`<strong>${result}</strong><div>${success} · ціль ${target}</div>`;appendMsg('public',`Перевірка d100: ${result} проти ${target} — ${success.toLowerCase()}.`,'Кубики')}
   document.addEventListener('click',async e=>{if(e.target.closest('[data-marker]')){selectMarker(e.target.closest('[data-marker]').dataset.marker);return}const el=e.target.closest('[data-action]');if(!el)return;const a=el.dataset.action;if(['notes','save-note','edit-note','update-note','delete-note','download-note-file'].includes(a)&&!canUseRoomNotes())return;switch(a){case'rename-player':renamePlayer(el.dataset.userId);break;case'view-participant':void viewParticipant(el.dataset.userId);break;case'edit-participant':editParticipant(el.dataset.userId);break;case'entry':show('entry');break;case'portal':sessionStorage.removeItem(activeRoomKey());show('portal');break;case'sign-up':setRegistrationMode($('#registrationName').hidden);($('#registrationName').hidden?$('#playerEmail'):$('#playerName')).focus();break;case'sign-out':await signOut(el);break;case'request-keeper':requestKeeperAccess();break;case'submit-keeper-request':submitKeeperRequest();break;case'keeper-requests':manageKeeperRequests();break;case'download-source':await downloadSiteSource(el);break;case'approve-keeper':approveKeeper(el.dataset.userId);break;case'deny-keeper':denyKeeper(el.dataset.userId);break;case'room':await openCurrentRoom(el);break;case'open-room-map':await roomExtras.openMap();break;case'edit-room-map':await roomExtras.editMap();break;case'keeper-avatar':await roomExtras.editPortrait();break;case'show-room-announcement':composeRoomAnnouncement();break;case'settings':settings();break;case'site-management':siteManagement();break;case'save-room-cover':saveRoomCover();break;case'kick-player':kickRoomPlayer(el.dataset.userId);break;case'clear-room-chat':if(confirm(uiText("Очистити спільний і приватний чати для всіх учасників?")))keeperRoomAction('keeper_clear_room_messages',uiText("Чати очищено для всіх."));break;case'clear-room-rolls':if(confirm(uiText("Очистити історію всіх кидків кубиків у кімнаті?")))keeperRoomAction('keeper_clear_dice_rolls',uiText("Історію кидків очищено."));break;case'appearance':appearance();break;case'sheet':openPlayerSheet();break;case'my-sheet-tab':openPlayerSheet(true);break;case'cabinet':portalRules.open();break;case'notes':notes();break;case'manage-sheets':manageSheets();break;case'new-sheet-by-code':newSheetByCode();break;case'join-sheet-game':joinSheetGame();break;case'delete-sheet':deleteSheet(el.dataset.gameId);break;case'edit-member-sheets':editMemberSheets();break;case'create-prepared-sheet':createPreparedSheet();break;case'open-prepared-sheet':if(state.role==='keeper')sheet(state.userId,el.dataset.sheetName||'Підготовлений персонаж',el.dataset.sheetId);break;case'assign-prepared-sheet':await assignPreparedSheet(el.dataset.sheetId);break;case'delete-prepared-sheet':await deletePreparedSheet(el.dataset.sheetId);break;case'open-assigned-prepared-sheet':choosePlayerSheet(el.dataset.sheetId,el.dataset.sheetName);break;case'open-own-sheet':choosePlayerSheet();break;case'open-member-sheet':sheet(el.dataset.ownerId,el.dataset.ownerName);break;case'join-portal-room':joinPortalRoom();break;case'open-sheet-game':{const g=state.games.find(x=>x.id===el.dataset.gameId);if(g&&g.id!==state.gameId){state.gameId=g.id;state.code=g.code;await loadCloudRoom(g.id);persistGames();updateName()}sheet();break}case'quotes':manageQuotes();break;case'previous-quote':quoteIndex--;paintQuote();break;case'next-quote':quoteIndex++;paintQuote();break;case'save-quote':{const text=$('#quoteText').value.trim(),author=$('#quoteAuthor').value.trim(),date=$('#quoteDate').value.trim();if(!text){toast('Впиши текст цитати.');break}quotesData.push({id:crypto.randomUUID(),text,author,date});await persistQuotes();paintQuote();manageQuotes();break}case'edit-quote':{const i=Number(el.dataset.index),q=quoteList()[i];if(!q)break;$('#quoteText').value=q.text;$('#quoteAuthor').value=q.author||'';$('#quoteDate').value=q.date||'';const b=document.createElement('button');b.className='btn primary';b.textContent='Зберегти зміни';b.dataset.action='update-quote';b.dataset.index=i;$('#modalBody').append(b);break}case'update-quote':{const i=Number(el.dataset.index);quotesData[i]={...quotesData[i],text:$('#quoteText').value.trim(),author:$('#quoteAuthor').value.trim(),date:$('#quoteDate').value.trim()};await persistQuotes();paintQuote();manageQuotes();break}case'delete-quote':{quotesData.splice(Number(el.dataset.index),1);await persistQuotes();quoteIndex=0;paintQuote();manageQuotes();break}case'games':projects();break;case'adventure-pdfs':adventurePdfs(el.dataset.gameId||state.gameId);break;case'place-adventure-pdf':case'delete-adventure-pdf':case'upload-adventure-pdf':await manageAdventurePdf(a,el);break;case'new-game':newGame();break;case'select-game':selectGame(el.dataset.gameId);break;case'create-game':createGame();break;case'delete-game':await deleteGame(el.dataset.gameId);break;case'edit-clue':editClue(Number(el.dataset.index));break;case'update-clue':updateClue(Number(el.dataset.index));break;case'delete-clue':deleteClue(Number(el.dataset.index));break;case'copy-room-code':await copyRoomCode();break;case'add-player':if(state.role==='keeper')await copyRoomCode();break;case'save-note':case'update-note':await savePrivateNote(el);break;case'edit-note':editPrivateNote(el.dataset.id);break;case'delete-note':await deletePrivateNote(el);break;case'download-note-file':downloadPrivateNoteFile(el.dataset.id);break;case'report':report();break;case'game-info':gameInfo();break;case'clues':clues();break;case'materials':materials();break;case'dice':$('#dicePanel').open=!$('#dicePanel').open;break;case'audio-toggle':toggleAudio();break;case'audio-next':nextAudioTrack(1);break;case'audio-previous':nextAudioTrack(-1);break;case'audio-play-track':playAudioAt(Number(el.dataset.audioIndex));break;case'audio-remove-track':removeAudioTrack(Number(el.dataset.audioIndex));break;case'rules':portalRules.open();break;case'close-modal':modal.close();break;case'roll':{const target=Math.max(1,Math.min(99,parseInt($('#targetValue').value||'50',10)));rollCheck(target,$('#skillSelect').value.split(' · ')[0]);break}case'scene-roll':rollScene();break;case'save-clue':saveClue();break;case'show-clue':showClue(Number(el.dataset.index));break;case'save-report':{const text=$('#reportText').value.trim();if(!text){toast('Додай опис повідомлення.');break}el.disabled=true;try{const {error}=await supabase.rpc('submit_feedback',{kind:$('#reportKind').value,text});if(error)throw error;modal.close();toast('Повідомлення надіслано адміністратору.');}catch(error){toast(error.message||'Не вдалося надіслати повідомлення.');}finally{el.disabled=false}break}case'zoom-in':setMapZoom(getMapZoom()+.15);renderScene();break;case'zoom-out':setMapZoom(getMapZoom()-.15);renderScene();break;case'fit-map':setMapZoom(1);renderScene();break;case'recipient':break}});
   function materialsAndClues(){clues()}
   async function sendRoomMessage(body,visibility='all',recipientId=null){const text=String(body||'').trim();if(!text||!state.cloud||!state.gameId||!state.userId)return false;
@@ -3538,6 +3557,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const collapsed=button.getAttribute('aria-expanded')==='true';
     safeStore('cth-chat-collapsed:'+button.dataset.chatToggle,String(collapsed));
     paintChatToggle(button,collapsed);
+    if(button.dataset.chatToggle==='private')privateNotices.sync();
   }));
   $$('[data-panel-toggle]').forEach(button=>button.onclick=()=>{
     const side=button.dataset.panelToggle;
