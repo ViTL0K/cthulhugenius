@@ -6,20 +6,20 @@ import {parseHTML} from 'linkedom';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 function screen(){
  const {document,window}=parseHTML(read('public/migration/index.html'));document.querySelector('#roomView').classList.add('active');
- const data=new Map(),calls=[],timers=[],errors=[];const state={gameId:'room',userId:'alice',role:'player',name:'Alice',members:[{user_id:'keeper',role:'keeper',display_name:'Keeper'},{user_id:'alice',role:'player',display_name:'Alice'}],games:[{id:'room',code:'CTH-TEST'}],roomSub:{send:async()=>{}}};
+ const data=new Map(),calls=[],timers=[],errors=[],actions=[];const state={gameId:'room',userId:'alice',role:'player',name:'Alice',members:[{user_id:'keeper',role:'keeper',display_name:'Keeper'},{user_id:'alice',role:'player',display_name:'Alice'}],games:[{id:'room',code:'CTH-TEST'}],roomSub:{send:async()=>{}}};
  const snapshot={scene:{id:'room-map',title:'Map',image:'',revision:'initial'},scenes:[{id:'room-map',title:'Map',revision:'initial'}],tokens:[],participants:state.members.map(member=>({...member,character_name:member.role==='player'?'Detective':'',hp:0,max_hp:12,sanity:47})),canEdit:false};
  let responder=()=>structuredClone(snapshot);
  const context=vm.createContext({window,document,localStorage:{getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)},Event:window.Event,setInterval:fn=>{timers.push(fn);return timers.length;},clearInterval(){},setTimeout:()=>1,requestAnimationFrame:fn=>fn(),confirm:()=>true});
  vm.runInContext(read('public/tabletop.js'),context);
- const table=window.createTabletop({state,rpc:async(name,args)=>{calls.push({name,args});return responder();},toast:error=>errors.push(error),avatar:()=>'<span>A</span>',online:()=>new Set(['alice'])});
- return {document,window,state,snapshot,table,calls,timers,errors,storage:data,setResponse:fn=>responder=fn};
+ const table=window.createTabletop({state,rpc:async(name,args)=>{calls.push({name,args});return responder();},toast:error=>errors.push(error),avatar:()=>'<span>A</span>',openMaterials:()=>actions.push('materials'),openSheet:()=>actions.push('sheets'),roomSettings:()=>actions.push('settings')});
+ return {document,window,state,snapshot,table,calls,timers,errors,actions,storage:data,setResponse:fn=>responder=fn};
 }
 const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
 test('table layout moves the live nodes and restores them with drafts, controls and event handlers intact',async()=>{
  const s=screen(),chat=s.document.querySelector('.room-chat'),dice=s.document.querySelector('#dicePanel'),box=s.document.querySelector('#privateComposer input'),count=s.document.querySelector('#diceCount'),roster=s.document.querySelector('.roster');box.value='Unsent message';count.value='4';let changes=0;box.addEventListener('input',()=>changes++);
- s.table.setEnabled(true);await flush();assert.equal(s.document.querySelector('.vtt-right .room-chat'),chat);assert.equal(s.document.querySelector('.vtt-quick-dock #dicePanel'),dice);assert.equal(s.document.querySelector('.vtt-roster-bar .roster'),roster);assert.equal(box.value,'Unsent message');assert.equal(count.value,'4');assert.equal(s.document.querySelector('.room').classList.contains('vtt-mode'),true);
+ s.table.setEnabled(true);await flush();assert.equal(s.document.querySelector('.vtt-right .room-chat'),null);assert.equal(s.document.querySelector('.vtt-parked').hidden,true);assert.equal(s.document.querySelector('.vtt-right #dicePanel')===dice,true);assert.equal(s.document.querySelector('.vtt-roster-bar .roster'),roster);assert.equal(box.value,'Unsent message');assert.equal(count.value,'4');assert.equal(s.document.querySelector('.room').classList.contains('vtt-mode'),true);
  assert.equal(s.document.querySelectorAll('#privateLog').length,1);assert.equal(s.document.querySelectorAll('#audioVolume').length,1);assert.equal(s.document.querySelectorAll('#diceCount').length,1);
- assert.match(s.document.querySelector('.vtt-stats').textContent,/HP 0\/12 · SAN 47/);assert.equal(s.document.querySelector('.vtt-scene-tools').hidden,true);
+ assert.equal(s.document.querySelector('.vtt-stats'),null);assert.equal(s.document.querySelector('.vtt-quick-dock'),null);assert.equal(s.document.querySelector('.vtt-copy'),null);assert.equal(s.document.querySelector('.vtt-scene-tools').hidden,true);
  s.table.setEnabled(false);assert.equal(s.document.querySelector('.room>.room-chat'),chat);assert.equal(s.document.querySelector('.toolbox>#dicePanel'),dice);assert.equal(s.document.querySelector('.room>.roster'),roster);assert.equal(box.value,'Unsent message');box.dispatchEvent(new s.window.Event('input'));assert.equal(changes,1);assert.equal(s.document.querySelector('#structuredMaterialsMount').hidden,false);assert.equal(s.document.querySelector('.vtt-workspace').hidden,true);
  s.table.dispose();
 });
@@ -31,9 +31,42 @@ test('disabled/background tables do not poll and delayed snapshots from another 
  const s=screen();await s.table.refresh();assert.equal(s.calls.length,0);s.table.setEnabled(true);await flush();assert.equal(s.calls.length,1);s.table.setEnabled(false);s.timers.forEach(fn=>fn());assert.equal(s.calls.length,1);s.table.dispose();
 });
 test('the new layout adds no external imagery, hard-coded palette or font-family overrides',()=>{
- const css=read('public/tabletop.css');assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|font-family:|url\(/i);assert.match(css,/#roomView \.room\.vtt-mode/);assert.match(css,/@media\(max-width:800px\)/);assert.match(css,/vtt-rail:hover/);assert.match(css,/prefers-reduced-motion/);
+ const css=read('public/tabletop.css');assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|font-family:|url\(/i);assert.match(css,/#roomView \.room\.vtt-mode/);assert.match(css,/@media\(max-width:800px\)/);assert.doesNotMatch(css,/vtt-rail:hover|vtt-rail:focus-within/);assert.match(css,/vtt-rail-open/);assert.match(css,/prefers-reduced-motion/);
 });
 
 test('a delayed snapshot from the previous room cannot replace the active table',async()=>{
- const s=screen();let finish;s.setResponse(()=>new Promise(resolve=>finish=resolve));s.table.setEnabled(true);s.state.gameId='another-room';const next=structuredClone(s.snapshot);next.participants[1].display_name='New room player';s.setResponse(()=>next);await s.table.refresh(true);finish(s.snapshot);await flush();assert.match(s.document.querySelector('.vtt-stats').textContent,/New room player/);assert.ok(!s.document.querySelector('.vtt-stats').textContent.includes('Alice'));s.table.dispose();
+ const s=screen();let finish;s.setResponse(()=>new Promise(resolve=>finish=resolve));s.table.setEnabled(true);s.state.gameId='another-room';const next=structuredClone(s.snapshot);next.scene.title='New room map';s.setResponse(()=>next);await s.table.refresh(true);finish(s.snapshot);await flush();assert.equal(s.document.querySelector('.vtt-map-world>img').alt,'New room map');s.table.dispose();
+});
+
+test('rail closes on repeat toggle, selecting a section and an outside click without hover/focus reopening it',async()=>{
+ const s=screen();s.table.setEnabled(true);await flush();const rail=s.document.querySelector('.vtt-rail'),toggle=rail.firstElementChild;
+ toggle.click();assert.equal(rail.classList.contains('vtt-rail-open'),true);toggle.click();assert.equal(rail.classList.contains('vtt-rail-open'),false);assert.equal(toggle.getAttribute('aria-expanded'),'false');
+ rail.dispatchEvent(new s.window.Event('pointerenter'));assert.equal(rail.classList.contains('vtt-rail-open'),false);rail.dispatchEvent(new s.window.Event('pointerleave'));rail.dispatchEvent(new s.window.Event('pointerenter'));assert.equal(rail.classList.contains('vtt-rail-open'),true);
+ toggle.click();assert.equal(rail.classList.contains('vtt-rail-open'),false);toggle.click();s.document.querySelector('.vtt-map-viewport').click();assert.equal(rail.classList.contains('vtt-rail-open'),false);
+ toggle.click();const sheets=[...rail.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Листи героїв');sheets.click();assert.equal(rail.classList.contains('vtt-rail-open'),false);assert.deepEqual(s.actions,['sheets']);
+ const map=rail.querySelector('[aria-label="Мапа та локації"]');assert.equal(map.disabled,true);assert.equal(map.getAttribute('aria-disabled'),'true');
+ rail.querySelector('[aria-label="Матеріали"]').click();assert.deepEqual(s.actions,['sheets','materials']);assert.equal(s.document.querySelector('.vtt-board').hidden,false);
+ rail.querySelector('[aria-label="Кидки кубиків"]').click();assert.equal(s.document.querySelector('.vtt-right #dicePanel').open,true);assert.equal(rail.classList.contains('vtt-rail-open'),false);s.table.dispose();
+});
+test('the right journal merges public and authorized private rolls, excludes chats and deduplicates echoes',async()=>{
+ const s=screen(),publicLog=s.document.querySelector('#publicLog'),privateRolls=s.document.querySelector('#keeperRollLog');
+ publicLog.innerHTML='<div class="message">Ordinary chat text</div><div class="message diceroll"><strong>Alice</strong><time datetime="2026-12-10T10:00:00Z">10:00</time><span>42 / 60</span></div>';
+ privateRolls.innerHTML='<div class="message"><strong>Keeper · Private</strong><time datetime="2026-12-10T10:01:00Z">10:01</time><span>31 / 70</span></div>';
+ s.table.setEnabled(true);await flush();const log=s.document.querySelector('.vtt-roll-log');assert.equal(log.querySelectorAll('.message').length,2);assert.match(log.textContent,/42 \/ 60/);assert.match(log.textContent,/31 \/ 70/);assert.ok(!log.textContent.includes('Ordinary chat text'));assert.equal(s.document.querySelector('.vtt-right #privateLog'),null);
+ publicLog.append(publicLog.querySelector('.diceroll').cloneNode(true));s.table.refreshRolls();assert.equal(log.querySelectorAll('.message').length,2);
+ publicLog.replaceChildren();privateRolls.replaceChildren();s.table.refreshRolls();assert.match(log.textContent,/Кидків ще немає/);s.table.dispose();
+});
+test('only scene, full-screen and token controls remain above the canvas; mouse panning/zoom still work',async()=>{
+ const s=screen();s.table.setEnabled(true);await flush();const toolbar=s.document.querySelector('.vtt-map-toolbar'),labels=[...toolbar.querySelectorAll('button')].map(b=>b.textContent);
+ for(const unwanted of ['За розміром','Рухати мапу','Мітка','+','−','Сітка'])assert.ok(!labels.includes(unwanted),unwanted);
+ assert.ok(labels.includes('Повний екран'));assert.ok(labels.includes('Додати фішку'));assert.ok(labels.includes('Прибрати фішку'));assert.ok(labels.includes('+ Сцена'));assert.equal(s.document.querySelectorAll('#dicePanel').length,1);assert.equal(s.document.querySelector('.vtt-main #dicePanel'),null);
+ const viewport=s.document.querySelector('.vtt-map-viewport'),world=s.document.querySelector('.vtt-map-world');viewport.getBoundingClientRect=()=>({left:0,top:0,width:800,height:500});
+ const fire=(name,values)=>{const event=new s.window.Event(name,{bubbles:true,cancelable:true});Object.assign(event,values);viewport.dispatchEvent(event);};
+ const initial=world.style.transform;fire('pointerdown',{button:0,clientX:100,clientY:100,pointerId:1});fire('pointermove',{clientX:140,clientY:130});fire('pointerup',{});assert.notEqual(world.style.transform,initial);
+ const panned=world.style.transform;fire('wheel',{deltaY:-100,clientX:400,clientY:250});assert.notEqual(world.style.transform,panned);assert.equal(s.calls.some(call=>call.name==='move_tabletop_token'),false);s.table.dispose();
+});
+test('players can still place and remove only their own token from the remaining controls',async()=>{
+ const s=screen();s.snapshot.participants.push({user_id:'bob',role:'player',display_name:'Bob'});s.snapshot.tokens=[{user_id:'alice',x:.2,y:.3,revision:2}];s.table.setEnabled(true);await flush();
+ const select=s.document.querySelector('.vtt-map-toolbar select[aria-label="Фішка персонажа"]');assert.deepEqual([...select.options].map(option=>option.value),['alice']);
+ const remove=[...s.document.querySelectorAll('.vtt-map-toolbar button')].find(button=>button.textContent==='Прибрати фішку');assert.equal(remove.disabled,false);remove.click();await flush();const request=s.calls.find(call=>call.name==='remove_tabletop_token');assert.equal(request.args.user_id,'alice');assert.equal(request.args.scene_id,'room-map');assert.equal(request.args.revision,2);s.table.dispose();
 });

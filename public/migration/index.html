@@ -290,10 +290,10 @@ body:has(#roomView.active){overflow:hidden}
 @media(max-width:599px){.material-thumb{grid-row:auto}.material-buttons{grid-column:1/-1}.material-row .btn{min-height:38px}}
 </style>
 <link rel="stylesheet" href="/portal-rules.css?v=51">
-<link rel="stylesheet" href="/tabletop.css?v=127">
+<link rel="stylesheet" href="/tabletop.css?v=128">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=127"></script>
+<script src="/locale.js?v=128"></script>
 <script src="/sheet-print-labels.js?v=122"></script>
 <script src="/localized-sheet.js?v=122"></script>
 <style>
@@ -399,7 +399,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 <script src="/portal-rules.js?v=125"></script>
 <script src="/portal-localization.js?v=115"></script>
 <script src="/check-random.js?v=126"></script>
-<script src="/tabletop.js?v=127"></script>
+<script src="/tabletop.js?v=128"></script>
 <script src="/room-feedback.js?v=126"></script>
 <script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=124"></script>
 
@@ -802,7 +802,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     return `<button class="btn" data-action="site-management">← ${siteManagementTitle()}</button><button class="btn" data-action="close-modal">${uiText("Закрити")}</button>`;
   }
   const portalRules=createPortalRules({modal,openModal,supabase,escape:esc});
-  const tabletop=window.createTabletop({state,rpc:async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;},toast:message=>toast(message),translate:key=>uiText(key),avatar:member=>participantAvatar(member),online:()=>onlineIds(),openSheet:member=>{if(!member){if(state.role==='keeper')editMemberSheets();else openPlayerSheet();}else if(state.role==='keeper')sheet(member.user_id,member.display_name,member.prepared_sheet_id||undefined);else if(member.user_id===state.userId)openPlayerSheet();else void viewParticipant(member.user_id);},roomSettings:()=>state.role==='keeper'?roomSettings():gameInfo(),addMaterial:()=>{tabletop.showMaterials();structuredMaterials.create();},upload:()=>$('#uploadInput').click()});
+  const tabletop=window.createTabletop({state,rpc:async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;},toast:message=>toast(message),translate:key=>uiText(key),avatar:member=>participantAvatar(member),openMaterials:()=>structuredMaterials.show(),openSheet:member=>{if(!member){if(state.role==='keeper')editMemberSheets();else openPlayerSheet();}else if(state.role==='keeper')sheet(member.user_id,member.display_name,member.prepared_sheet_id||undefined);else if(member.user_id===state.userId)openPlayerSheet();else void viewParticipant(member.user_id);},roomSettings:()=>state.role==='keeper'?roomSettings():gameInfo(),addMaterial:()=>{tabletop.showMaterials();structuredMaterials.create();},upload:()=>$('#uploadInput').click()});
   async function openTabletop(button){tabletop.setEnabled(true);if(!state.gameId){projects();return;}await openCurrentRoom(button);}
 
   function activeRoomKey(){return 'cth-active-room:'+state.userId}
