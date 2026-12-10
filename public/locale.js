@@ -1571,6 +1571,7 @@ window.cthLocale = (() => {
   ]
 });
   Object.assign(registeredUI,{'Додати трек':['Добавить трек','Add track'],'Плейлист':['Плейлист','Playlist'],'Назва пісні':['Название песни','Song title'],'Увімкнути':['Включить','Play']});
+  Object.assign(registeredUI,{'Керування сценою':['Управление сценой','Scene controls'],'Немає активного треку':['Нет активного трека','No active track']});
   function registerUI(labels){registeredUI={...registeredUI,...labels};reverse=null;}
   function source(key){
     if(typeof key!=='string')return key;
