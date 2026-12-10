@@ -181,3 +181,9 @@ The VTT has one current-track mini player in the right corner, with a server-rec
 The left sheet manager contains only prepared sheets, collapsed to scenario/character names. Creation, assignment and editing remain available. A visibility switch preserves assignment while disabling player reads/edits, including profile summaries and live subscriptions. New prepared sheets start hidden; legacy sheets preserve existing visibility. Personal sheets remain accessible from player portraits.
 
 The retired Keeper reference card is no longer returned by the rules API, including previously saved overrides. A blank editable “Створення свого героя” card replaces it. Existing stored rules and sheets are retained. New labels support Ukrainian, Russian and English.
+
+### Compact room controls and bottom audio mixer (130)
+
+The room code is now in the top-right controls. The VTT rail contains only its toggle, the inactive map placeholder, sheets, all materials and room settings. Repeat click, outside click, selection and Escape close the menu. The old tools drawer, its opener and the portal tour files/startup hook are removed. Audio engine hosts remain mounted offscreen for playback continuity; their form and playlist appear in a two-column upward popup from the single bottom audio bar. The bar shows track, starter, progress, volume and pause, with the browser audio retry button available when required. Playlist play/remove actions reuse existing room synchronization.
+
+Roll history has a capped compact height, sorts oldest to newest and scrolls to the latest added result. Prepared sheet summaries include scenario, hero and assigned player, with access/edit/delete controls inside collapsed details. Evidence cards, notes, scaling and removable connections introduced in 129 are retained and regression-tested.

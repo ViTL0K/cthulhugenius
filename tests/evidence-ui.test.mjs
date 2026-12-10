@@ -30,9 +30,9 @@ test('connection tool selects two objects, removes a thread and clears selection
 });
 test('prepared sheet cards initially expose only scenario and hero names; access toggles persist through the server',async()=>{
  const source=read('public/migration/index.html'),start=source.indexOf('  async function editMemberSheets(){'),end=source.indexOf('  async function createPreparedSheet(){',start),{window,document}=parseHTML('<html><body><div id="modalBody"></div></body></html>'),calls=[];
- const rows={game_members:[{user_id:'alice',display_name:'Alice'}],game_character_sheets:[{id:'sheet',character_name:'Hero',sheet:{},players_visible:false}]};
+ const rows={game_members:[{user_id:'alice',display_name:'Alice'}],game_character_sheets:[{id:'sheet',character_name:'Hero',sheet:{},players_visible:false,assigned_user_id:'alice'}]};
  const supabase={from(table){const q={select(){return q;},eq(){return q;},order:async()=>({data:rows[table]})};return q;},rpc:async(name,args)=>{calls.push({name,args});return {};}};
  const context=vm.createContext({supabase,state:{role:'keeper',userId:'keeper',gameId:'room',games:[{id:'room',title:'Scenario'}]},uiText:x=>x,esc:x=>x,$$:selector=>[...document.querySelectorAll(selector)],toast(){},refreshSheetAvatars(){},openInterfaceModal(title,html){document.querySelector('#modalBody').innerHTML=html;}});
- vm.runInContext(source.slice(start,end)+'\neditMemberSheets();',context);await flush();const card=document.querySelector('details');assert.equal(card.hasAttribute('open'),false);assert.match(card.querySelector('summary').textContent,/Scenario.*Hero/);assert.ok(!document.body.textContent.includes('Власні листи'));
+ vm.runInContext(source.slice(start,end)+'\neditMemberSheets();',context);await flush();const card=document.querySelector('details');assert.equal(card.hasAttribute('open'),false);assert.match(card.querySelector('summary').textContent,/Scenario.*Hero.*Alice/);assert.ok(!document.body.textContent.includes('Власні листи'));
  const toggle=card.querySelector('[data-prepared-visible]');toggle.checked=true;toggle.dispatchEvent(new window.Event('change'));await flush();assert.equal(calls[0].name,'set_prepared_sheet_visibility');assert.equal(calls[0].args.visible,true);assert.equal(calls[0].args.target_sheet,'sheet');
 });
