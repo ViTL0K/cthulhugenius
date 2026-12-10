@@ -28,3 +28,10 @@ test('playlist additions and removals persist for disconnected members after bro
  assert.deepEqual((await bridge('keeper',{kind:'realtime',game:otherGame,tables:[]})).data.audioCatalog,[]);
  await send('add',track);assert.equal((await bridge('bob',{kind:'realtime',game,tables:[]})).data.audioCatalog.find(r=>r.track.id===track.id).removed,false);
 });
+
+test('audio starter is server-stamped and survives pause and seek from other participants',async()=>{
+ const f=setup();const bridge=async(user,input)=>{const response=await worker.fetch(new Request(origin+'/api/migration/bridge',{method:'POST',headers:{Origin:origin,Cookie:'__Host-poklik-session='+f.tokens[user],'Content-Type':'application/json'},body:JSON.stringify(input)}),f.env);return response.json();};
+ const track={kind:'video',id:'ab_def-1234',label:'Rain',position:0},send=(user,action)=>bridge(user,{kind:'realtime',action:'send',game,event:'audio-state',payload:{action,track,started_by:'forged'}});
+ await send('alice','play');await send('keeper','pause');await send('bob','seek');assert.equal((await bridge('bob',{kind:'realtime',game,tables:[]})).data.audioState.started_by,'alice');
+ await send('keeper','play');assert.equal((await bridge('alice',{kind:'realtime',game,tables:[]})).data.audioState.started_by,'keeper');
+});

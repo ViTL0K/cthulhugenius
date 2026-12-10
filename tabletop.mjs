@@ -1,3 +1,4 @@
+import {ensureEvidence,evidenceSnapshot,evidenceRpc,evidenceSceneCleanup} from './evidence-board.mjs';
 /* Separate VTT state; existing room, sheet, material and audio storage stays intact. */
 const schemas=new WeakMap();
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
@@ -22,19 +23,20 @@ async function participants(db,game){
   COALESCE(json_extract(data,'$.sheet.Investigators_Name'),json_extract(data,'$.sheet.char_name'),json_extract(data,'$.character_name')) AS character_name,
   json_extract(data,'$.sheet.CurrentHP') AS hp,json_extract(data,'$.sheet.StartingHP') AS max_hp,
   json_extract(data,'$.sheet.CurrentSanity') AS sanity FROM migration_records
-  WHERE game_id=? AND table_name IN ('game_character_sheets','investigator_sheets')`).bind(game).all()).results;
+  WHERE game_id=? AND table_name IN ('game_character_sheets','investigator_sheets') AND (table_name<>'game_character_sheets' OR COALESCE(json_extract(data,'$.players_visible'),1)<>0)`).bind(game).all()).results;
  const value=v=>v===null||v===undefined||String(v).trim()===''?null:Number.isFinite(Number(v))?Number(v):null;
  return members.map(member=>{const sheet=sheets.find(s=>s.assignee===member.user_id)||sheets.find(s=>s.table_name==='investigator_sheets'&&s.owner===member.user_id);return {...member,prepared_sheet_id:sheet?.table_name==='game_character_sheets'?sheet.record_id:null,character_name:String(sheet?.character_name||'').slice(0,200),hp:value(sheet?.hp),max_hp:value(sheet?.max_hp),sanity:value(sheet?.sanity)};});
 }
 export async function tabletopRpc(ctx,name,args){
  const game=args.target_game,member=ctx.members.find(m=>m.game_id===game);if(!member)fail('Кімната недоступна.',403);
- const db=ctx.db,keeper=member.role==='keeper';await ensure(db);const room=await table(db,game);
+ const db=ctx.db,keeper=member.role==='keeper';await ensure(db);await ensureEvidence(db);const room=await table(db,game);
+ if(['add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return evidenceRpc(ctx,name,args,room,keeper);
  if(name==='get_tabletop_state'){
   const active=await scene(db,game,room.active_scene)||await scene(db,game,'room-map');
   const same=args.known_scene===active.id&&String(args.known_revision)===String(active.revision);if(same)delete active.image;
   const scenes=keeper?[{id:'room-map',title:'Карта кімнати',revision:null},...(await db.prepare('SELECT id,title,revision FROM tabletop_scenes WHERE game_id=? ORDER BY created_at,id').bind(game).all()).results]:[{id:active.id,title:active.title,revision:active.revision}];
   const tokens=(await db.prepare('SELECT t.user_id,t.x,t.y,t.revision FROM tabletop_tokens t JOIN game_members m ON m.game_id=t.game_id AND m.user_id=t.user_id WHERE t.game_id=? AND t.scene_id=? ORDER BY t.user_id').bind(game,active.id).all()).results;
-  return {scene:active,scenes,tokens,participants:await participants(db,game),canEdit:keeper,revision:room.revision};
+  return {scene:active,scenes,tokens,evidence:await evidenceSnapshot(db,game,active.id),participants:await participants(db,game),canEdit:keeper,revision:room.revision};
  }
  if(['save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene'].includes(name)){
   if(!keeper)fail('Сценами керує ведучий.',403);
@@ -45,7 +47,7 @@ export async function tabletopRpc(ctx,name,args){
   if(id&&!previous)fail('Сцену не знайдено.',404);if(previous&&args.revision!==previous.revision)fail('Сцену вже змінено. Відкрий редактор знову.',409);
   if(name==='delete_tabletop_scene'){
    if(!previous)fail('Сцену не знайдено.',404);
-   const changes=await db.batch([db.prepare('DELETE FROM tabletop_tokens WHERE game_id=? AND scene_id=? AND EXISTS(SELECT 1 FROM tabletop_scenes WHERE game_id=? AND id=? AND revision=?)').bind(game,id,game,id,args.revision),db.prepare('DELETE FROM tabletop_scenes WHERE game_id=? AND id=? AND revision=?').bind(game,id,args.revision),bump(db,game,room.active_scene===id?'room-map':room.active_scene,true)]);
+   const changes=await db.batch([db.prepare('DELETE FROM tabletop_tokens WHERE game_id=? AND scene_id=? AND EXISTS(SELECT 1 FROM tabletop_scenes WHERE game_id=? AND id=? AND revision=?)').bind(game,id,game,id,args.revision),db.prepare('DELETE FROM tabletop_scenes WHERE game_id=? AND id=? AND revision=?').bind(game,id,args.revision),bump(db,game,room.active_scene===id?'room-map':room.active_scene,true),evidenceSceneCleanup(db,game,id)]);
    if(!changes[1].meta.changes)fail('Сцену вже змінено.',409);return {ok:true};
   }
   const title=String(args.title||'').trim(),image=args.image;

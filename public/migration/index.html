@@ -290,10 +290,10 @@ body:has(#roomView.active){overflow:hidden}
 @media(max-width:599px){.material-thumb{grid-row:auto}.material-buttons{grid-column:1/-1}.material-row .btn{min-height:38px}}
 </style>
 <link rel="stylesheet" href="/portal-rules.css?v=51">
-<link rel="stylesheet" href="/tabletop.css?v=128">
+<link rel="stylesheet" href="/tabletop.css?v=129">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=128"></script>
+<script src="/locale.js?v=129"></script>
 <script src="/sheet-print-labels.js?v=122"></script>
 <script src="/localized-sheet.js?v=122"></script>
 <style>
@@ -395,11 +395,12 @@ window.__cthEntryReady=false;
 document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__cthEntryReady){e.preventDefault();const box=document.querySelector('#entryError');if(box){box.textContent='Модуль входу ще не завантажився. Онови сторінку; якщо повідомлення повториться, надішли цей текст.';box.hidden=false}}},true);
 </script>
 <script src="/migration-client.js?v=126"></script>
-<script src="/rules-locales.js?v=125"></script>
-<script src="/portal-rules.js?v=125"></script>
+<script src="/rules-locales.js?v=129"></script>
+<script src="/portal-rules.js?v=129"></script>
 <script src="/portal-localization.js?v=115"></script>
 <script src="/check-random.js?v=126"></script>
-<script src="/tabletop.js?v=128"></script>
+<script src="/evidence-board.js?v=129"></script>
+<script src="/tabletop.js?v=129"></script>
 <script src="/room-feedback.js?v=126"></script>
 <script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=124"></script>
 
@@ -919,7 +920,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       const portraitFields='portrait:sheet->>Portrait,zoom:sheet->>PortraitZoom,x:sheet->>PortraitX,y:sheet->>PortraitY'+(state.role==='keeper'?','+bioFields:'');
       const sheetFields=portraitFields+','+characterNameProjection;
       const [prepared,personal]=await Promise.all([
-        supabase.from('game_character_sheets').select('assigned_user_id,character_name,'+sheetFields).eq('game_id',gameId),
+        supabase.from('game_character_sheets').select('assigned_user_id,players_visible,character_name,'+sheetFields).eq('game_id',gameId),
         supabase.from('investigator_sheets').select('user_id,'+sheetFields).eq('game_id',gameId)
       ]);
       if(avatars!==roomAvatars()||!state.scenes[0])return;
@@ -927,7 +928,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       const sheetsLoaded=!personal.error&&(!prepared.error||missingPreparedTable);
       const canShare=state.role==='keeper'&&sheetsLoaded&&!state.remoteRefresh;
       const bios={},characterNames={};
-      const assignedByPlayer=new Map((prepared.data||[]).map(row=>[row.assigned_user_id,row]));
+      const assignedByPlayer=new Map((prepared.data||[]).filter(row=>row.players_visible!==false).map(row=>[row.assigned_user_id,row]));
       const personalByPlayer=new Map((personal.data||[]).map(row=>[row.user_id,row]));
       for(const member of state.members){
         const id=member.user_id;
@@ -1472,7 +1473,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     await flushSceneSave();
     if(!current())return;
     pauseRoomAudio(false);
-    audioTimeline.reset();state.audioSharedTrack=null;state.audioController=null;state.audioPosition=0;state.audioCommandAt=0;state.audioLastCommand='';state.audioRemoved={};
+    audioTimeline.reset();state.audioSharedTrack=null;state.audioController=null;state.audioStartedBy='';state.audioPosition=0;state.audioCommandAt=0;state.audioLastCommand='';state.audioRemoved={};
     state.audioTracks=readJSON('cth-audio-tracks:'+gameId,[]);state.audioIndex=-1;renderAudioTrackList();
 
     const signal=AbortSignal.timeout(12000);
@@ -1529,7 +1530,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
           const isViewingSheet=()=>row?.id&&state.gameId===gameId&&row.id===state.activePreparedSheetId&&
             modal.open&&modal.classList.contains('sheet-modal');
           if(!isViewingSheet())return;
-          if(state.role==='player'&&(payload.eventType==='DELETE'||row.assigned_user_id!==state.userId)){
+          if(state.role==='player'&&(payload.eventType==='DELETE'||row.assigned_user_id!==state.userId||row.players_visible===false)){
             modal.close();state.activePreparedSheetId='';toast('Доступ до цього підготовленого листа змінено ведучим.');return
           }
           if(payload.eventType==='UPDATE'&&!document.activeElement?.matches('[data-sheet-key]')){
@@ -2012,46 +2013,32 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   async function editMemberSheets(){
     if(!['keeper','admin'].includes(state.role)&&state.accountRole!=='admin'){toast('Керувати листами може ведучий цієї гри або адміністратор.');return}
     if(!state.gameId){toast('Спершу відкрий ігрову кімнату.');return}
-    const [{data:members,error:memberError},{data:prepared,error:preparedError},{data:personal,error:personalError}]=await Promise.all([
-      supabase.from('game_members').select('user_id,display_name').eq('game_id',state.gameId).eq('role','player').order('display_name'),
-      supabase.from('game_character_sheets').select('id,assigned_user_id,character_name,sheet,updated_at').eq('game_id',state.gameId).order('created_at'),
-      supabase.from('investigator_sheets').select('user_id,sheet,updated_at').eq('game_id',state.gameId)
+    const gameId=state.gameId,userId=state.userId;
+    const [{data:members,error:memberError},{data:prepared,error:preparedError}]=await Promise.all([
+      supabase.from('game_members').select('user_id,display_name').eq('game_id',gameId).eq('role','player').order('display_name'),
+      supabase.from('game_character_sheets').select('id,assigned_user_id,character_name,sheet,players_visible,updated_at').eq('game_id',gameId).order('created_at')
     ]);
-    if(memberError){toast('Не вдалося завантажити гравців: '+memberError.message);return}
-    const people=members||[];
-    if(preparedError&&['42P01','PGRST205'].includes(preparedError.code)){
-      const {data:legacySheets,error:legacyError}=await supabase.from('investigator_sheets').select('user_id,sheet,updated_at').eq('game_id',state.gameId);
-      if(legacyError){toast('Не вдалося завантажити листи гравців: '+legacyError.message);return}
-      const legacyRows=(legacySheets||[]).map(record=>{const member=people.find(person=>person.user_id===record.user_id);if(!member)return'';const name=record.sheet?.Investigators_Name||record.sheet?.char_name||'Лист без назви';return `<div class="game-row"><div><strong>${esc(member.display_name)}</strong><p class="small muted" style="margin:3px 0 0">${esc(name)}</p></div><button class="btn" data-action="open-member-sheet" data-owner-id="${esc(member.user_id)}" data-owner-name="${esc(member.display_name)}">Переглянути / редагувати</button></div>`}).filter(Boolean).join('');
-      const emptyRows=people.filter(member=>!(legacySheets||[]).some(record=>record.user_id===member.user_id)).map(member=>`<div class="game-row"><div><strong>${esc(member.display_name)}</strong><p class="small muted" style="margin:3px 0 0">Ще без листа</p></div><button class="btn" data-action="open-member-sheet" data-owner-id="${esc(member.user_id)}" data-owner-name="${esc(member.display_name)}">Створити лист</button></div>`).join('');
-      openModal('Листи персонажів гравців',`<p class="muted small">Тут можна відкрити або створити лист конкретного гравця. Щоб створювати окремі підготовлені листи й призначати їх після входу гравців, запусти в Supabase міграцію <code>character_sheet_assignment_migration.sql</code>.</p><div class="game-list">${legacyRows}${emptyRows||(!legacyRows?'<p class="muted">У цій пригоді ще немає гравців.</p>':'')}</div>`);
-      return
-    }
-    if(preparedError){toast('Не вдалося завантажити підготовлені листи: '+preparedError.message);return}
-    if(personalError){toast('Не вдалося завантажити листи гравців: '+personalError.message);return}
-    const preparedSheets=prepared||[],personalSheets=personal||[];
-    const preparedRows=preparedSheets.map(row=>{
-      const name=row.sheet?.Investigators_Name||row.character_name||'Новий персонаж';
-      const options='<option value="">Не призначено</option>'+people.map(person=>`<option value="${esc(person.user_id)}" ${person.user_id===row.assigned_user_id?'selected':''}>${esc(person.display_name)}</option>`).join('');
-      const assigned=people.find(person=>person.user_id===row.assigned_user_id)?.display_name||'Нікому не призначений';
-      return `<div class="game-row prepared-sheet-row"><div class="prepared-sheet-info"><strong>${esc(name)}</strong><span class="small muted">${esc(assigned)}</span><label class="small muted" for="preparedAssignee-${esc(row.id)}">Доступ для гравця</label><select id="preparedAssignee-${esc(row.id)}" data-prepared-assignee="${esc(row.id)}">${options}</select></div><div class="material-actions"><button class="btn" data-action="open-prepared-sheet" data-sheet-id="${esc(row.id)}">Заповнити / змінити</button><button class="btn primary" data-action="assign-prepared-sheet" data-sheet-id="${esc(row.id)}">Зберегти доступ</button><button class="btn danger" data-action="delete-prepared-sheet" data-sheet-id="${esc(row.id)}">Видалити</button></div></div>`
+    if(state.gameId!==gameId||state.userId!==userId)return;
+    if(memberError||preparedError){toast((memberError||preparedError).message);return;}
+    const people=members||[],gameTitle=state.games.find(game=>game.id===gameId)?.title||uiText('Пригода');
+    const preparedRows=(prepared||[]).map(row=>{
+      const name=row.sheet?.Investigators_Name||row.character_name||uiText('Новий персонаж'),visible=row.players_visible!==false;
+      const options='<option value="">'+uiText('Не призначено')+'</option>'+people.map(person=>`<option value="${esc(person.user_id)}" ${person.user_id===row.assigned_user_id?'selected':''}>${esc(person.display_name)}</option>`).join('');
+      return `<details class="prepared-sheet-card" data-prepared-card="${esc(row.id)}"><summary><span class="prepared-scenario">${esc(gameTitle)}</span><strong class="prepared-character">${esc(name)}</strong></summary>
+        <div class="prepared-sheet-body"><label class="prepared-access"><input type="checkbox" data-prepared-visible="${esc(row.id)}" ${visible?'checked':''}> <span>${uiText('Доступ для гравців')}</span></label>
+        <label class="field"><span>${uiText('Призначений гравець')}</span><select data-prepared-assignee="${esc(row.id)}">${options}</select></label>
+        <div class="material-actions"><button class="btn" data-action="open-prepared-sheet" data-sheet-id="${esc(row.id)}">${uiText('Заповнити / змінити')}</button><button class="btn primary" data-action="assign-prepared-sheet" data-sheet-id="${esc(row.id)}">${uiText('Зберегти доступ')}</button><button class="btn danger" data-action="delete-prepared-sheet" data-sheet-id="${esc(row.id)}">${uiText('Видалити')}</button></div></div></details>`;
     }).join('');
-    const personalRows=people.map(person=>{
-      const record=personalSheets.find(row=>row.user_id===person.user_id);
-      if(!record)return'';
-      const name=record.sheet?.Investigators_Name||record.sheet?.char_name||'Особистий лист';
-      return `<div class="game-row"><div><strong>${esc(person.display_name)}</strong><p class="small muted" style="margin:3px 0 0">Власний лист: ${esc(name)}</p></div><button class="btn" data-action="open-member-sheet" data-owner-id="${esc(person.user_id)}" data-owner-name="${esc(person.display_name)}">Переглянути власний лист</button></div>`
-    }).filter(Boolean).join('');
-    openModal('Листи персонажів гравців',`<div class="member-sheets-manager">
-      <div class="member-sheets-toolbar"><button class="btn primary" data-action="create-prepared-sheet">＋ Створити порожній лист</button></div>
-      <section class="member-sheets-section"><h3>Підготовлені листи · ${preparedSheets.length}</h3><div class="game-list">${preparedRows}</div></section>
-      <section class="member-sheets-section"><h3>Власні листи гравців</h3><div class="game-list">${personalRows||'<p class="muted">Гравці ще не створили власних листів.</p>'}</div></section>
-      ${people.length?`<p class="small muted member-sheets-count">У кімнаті зараз ${people.length} гравців.</p>`:''}
-    </div>`)
+    openInterfaceModal(uiText('Підготовлені листи'),`<div class="member-sheets-manager"><div class="member-sheets-toolbar"><button class="btn primary" data-action="create-prepared-sheet">＋ ${uiText('Створити порожній лист')}</button></div><div class="prepared-sheet-list">${preparedRows||'<p class="muted">'+uiText('Підготовлених листів ще немає.')+'</p>'}</div></div>`);
+    for(const control of $$('#modalBody [data-prepared-visible]'))control.addEventListener('change',async()=>{
+      const value=control.checked;control.disabled=true;
+      try{const {error}=await supabase.rpc('set_prepared_sheet_visibility',{target_sheet:control.dataset.preparedVisible,visible:value});if(error)throw error;toast(uiText(value?'Доступ до листа відкрито.':'Доступ до листа приховано.'));void refreshSheetAvatars(true);}
+      catch(error){control.checked=!value;toast(error.message);}finally{control.disabled=false;}
+    });
   }
   async function createPreparedSheet(){
     if(!state.gameId||(!['keeper','admin'].includes(state.role)&&state.accountRole!=='admin'))return;
-    const {data,error}=await supabase.from('game_character_sheets').insert({game_id:state.gameId,created_by:state.userId,character_name:'Новий персонаж',sheet:{}}).select('id').single();
+    const {data,error}=await supabase.from('game_character_sheets').insert({game_id:state.gameId,created_by:state.userId,character_name:'Новий персонаж',sheet:{},players_visible:false}).select('id').single();
     if(error){toast('Не вдалося створити лист: '+error.message);return}
     void refreshSheetAvatars(true);
     await sheet(state.userId,'Підготовлений персонаж',data.id)
@@ -2646,11 +2633,11 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   async function loadRoomSettingsNames(gameId,list){
     const projection=characterNameProjection;
     const [prepared,personal]=await Promise.all([
-      supabase.from('game_character_sheets').select('assigned_user_id,character_name,'+projection).eq('game_id',gameId).not('assigned_user_id','is',null),
+      supabase.from('game_character_sheets').select('assigned_user_id,players_visible,character_name,'+projection).eq('game_id',gameId).not('assigned_user_id','is',null),
       supabase.from('investigator_sheets').select('user_id,'+projection).eq('game_id',gameId)
     ]);
     if(!list.isConnected||!modal.open||state.gameId!==gameId||state.role!=='keeper')return;
-    const assignedByPlayer=new Map((prepared.data||[]).map(row=>[row.assigned_user_id,row]));
+    const assignedByPlayer=new Map((prepared.data||[]).filter(row=>row.players_visible!==false).map(row=>[row.assigned_user_id,row]));
     const personalByPlayer=new Map((personal.data||[]).map(row=>[row.user_id,row]));
     for(const row of list.querySelectorAll('[data-settings-player]')){
       const id=row.dataset.settingsPlayer;
@@ -2689,7 +2676,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const sentAt=Date.now(),command_id=crypto.randomUUID();if(!recipient)state.audioLastCommand=command_id;
     if(!recipient&&['play','pause','seek','stop','remove'].includes(action)){
       // The server stamps the command; local wall clocks may differ.
-      if(action!=='remove')state.audioController=state.userId;
+      if(action!=='remove')state.audioController=state.userId;if(action==='play')state.audioStartedBy=state.userId;
     }
     state.audioPendingCommands=(state.audioPendingCommands||0)+1;const sendingGame=state.gameId;
     void state.roomSub.send({type:'broadcast',event:'audio-state',payload:{
@@ -2798,6 +2785,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       }
       return;
     }
+    if(payload.started_by&&['play','pause','seek','stop'].includes(payload.action))state.audioStartedBy=payload.started_by;
     if(payload.action==='seek'&&payload.track){state.audioController=payload.user_id;const playing=payload.playing===true,position=(payload.track.position||0)+(playing?Math.max(0,(Date.now()-payload.sent_at)/1000):0);if(state.audioSharedTrack?.id===payload.track.id&&state.audioSharedTrack?.kind===payload.track.kind&&state.audioPlaying===playing&&(payload.track.kind!=='playlist'||(payload.track.playlistIndex||0)===(state.audioPlayer?.getPlaylistIndex?.()||0))){audioTimeline.seek(position,false);}else playTrackLocally(payload.track,position,false,playing);return;}
     if(payload.track&&['play','pause','stop'].includes(payload.action))state.audioSharedTrack=payload.track;
     if(payload.action==='pause'||payload.action==='stop'){state.audioController=payload.user_id;pauseRoomAudio(false);state.audioPosition=payload.track?.position||0;if(payload.track)playTrackLocally(payload.track,state.audioPosition,false,false);return;}

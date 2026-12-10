@@ -55,7 +55,7 @@ function visible(ctx,table,row){
   if(!m)return false;
   if(table==='private_notes')return m.role==='keeper'&&row.user_id===ctx.user.id;
   if(table==='investigator_sheets')return m.role==='keeper'||row.user_id===ctx.user.id;
-  if(table==='game_character_sheets')return m.role==='keeper'||row.assigned_user_id===ctx.user.id;
+  if(table==='game_character_sheets')return m.role==='keeper'||row.assigned_user_id===ctx.user.id&&row.players_visible!==false;
   if(table==='hidden_materials')return m.role==='keeper'||Boolean(row.revealed_at&&(row.audience==='all'||row.target_user_id===ctx.user.id));
   if(table==='room_messages'||table==='dice_rolls')return row.visibility==='all'||row.sender_id===ctx.user.id||row.actor_id===ctx.user.id||row.recipient_id===ctx.user.id;
   if(table==='broadcasts')return Date.parse(row.created_at)>Date.now()-45000;
@@ -93,7 +93,7 @@ function canWrite(ctx,table,row,op){
   const m=access(ctx,row.game_id);
   if(table==='private_notes'){if(m.role!=='keeper'||row.user_id!==ctx.user.id)fail('Нотатка недоступна.',403);return;}
   if(table==='investigator_sheets'){if(m.role!=='keeper'&&row.user_id!==ctx.user.id)fail('Лист недоступний.',403);return;}
-  if(table==='game_character_sheets'){if(m.role==='keeper')return;if(op!=='update'||row.assigned_user_id!==ctx.user.id)fail('Лист недоступний.',403);return;}
+  if(table==='game_character_sheets'){if(m.role==='keeper')return;if(op!=='update'||row.assigned_user_id!==ctx.user.id||row.players_visible===false)fail('Лист недоступний.',403);return;}
   if(table==='room_messages'||table==='dice_rolls'){if(op!=='insert')fail('Дія недоступна.',403);return;}
   if(table==='hidden_materials'){access(ctx,row.game_id,true);return;}
   fail('Дія недоступна.',403);
@@ -180,8 +180,12 @@ async function rpc(ctx,name,a,request,env){
     if(a.target_user){const assigned=(await raw(ctx,'game_character_sheets',sheet.game_id)).filter(r=>r.assigned_user_id===a.target_user);for(const r of assigned)await put(ctx,'game_character_sheets',{...r,assigned_user_id:null});}
     await put(ctx,'game_character_sheets',{...sheet,assigned_user_id:a.target_user||null});await event(ctx,sheet.game_id,'character-sheet-assigned');return null;
   }
+  if(name==='set_prepared_sheet_visibility'){
+    const row=(await raw(ctx,'game_character_sheets')).find(r=>r.id===a.target_sheet);if(!row)fail('Лист не знайдено.',404);access(ctx,row.game_id,true);if(typeof a.visible!=='boolean')fail('Перевір доступ до листа.');
+    const result=await put(ctx,'game_character_sheets',{...row,players_visible:a.visible,updated_at:now()});await event(ctx,row.game_id,'character-sheet-access-updated');return {id:result.id,players_visible:result.players_visible};
+  }
   const game=a.target_game;const m=access(ctx,game);
-  if(['get_tabletop_state','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token'].includes(name))return tabletopRpc(ctx,name,a);
+  if(['get_tabletop_state','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
   if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
   if(name==='set_room_schedule'){
     access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'Europe/Kyiv';
@@ -200,7 +204,7 @@ async function rpc(ctx,name,a,request,env){
   if(name==='get_room_profiles'){
     const profiles=await raw(ctx,'room_profiles',game);
     const members=(await ctx.db.prepare('SELECT user_id,role FROM game_members WHERE game_id=?').bind(game).all()).results;
-    const prepared=await raw(ctx,'game_character_sheets',game),personal=await raw(ctx,'investigator_sheets',game);
+    const prepared=(await raw(ctx,'game_character_sheets',game)).filter(row=>row.players_visible!==false),personal=await raw(ctx,'investigator_sheets',game);
     const fields=['Backstory','Текстовое поле 271','Текстовое поле 277','Текстовое поле 279'];
     return members.flatMap(member=>{
       const profile=profiles.find(row=>row.user_id===member.user_id);
@@ -310,6 +314,7 @@ async function realtime(ctx,request,input){
         await put(ctx,'room_audio_tracks',{game_id:game,track:payload.track,removed:payload.action==='remove',command_id:payload.command_id,sent_at:payload.sent_at},trackKey);
       }
       if(payload.recipient){const target=await ctx.db.prepare('SELECT user_id FROM game_members WHERE game_id=? AND user_id=?').bind(game,payload.recipient).first();if(!target)fail('Одержувача немає в кімнаті.');}
+      payload.started_by=payload.action==='play'&&!payload.recipient?ctx.user.id:current?.started_by||current?.user_id||ctx.user.id;
       if(!payload.recipient&&['play','pause','seek','stop'].includes(payload.action))await put(ctx,'room_audio',{game_id:game,payload,created_at:now()},game);
       if(!payload.recipient&&payload.action==='remove'&&current?.track?.id===payload.track.id&&current?.track?.kind===payload.track.kind)await put(ctx,'room_audio',{game_id:game,payload,created_at:now()},game);
     }
@@ -342,10 +347,10 @@ async function realtime(ctx,request,input){
 }
 async function rulesApi(ctx,request,url){
   const canEdit=['admin','keeper'].includes(ctx.role);
-  const stored=await raw(ctx,'rules');const map=new Map(initialCards.map((c,i)=>[c.id,{...c,sort_order:i}]));for(const c of stored)map.set(c.id,c);
+  const stored=(await raw(ctx,'rules')).filter(card=>card.id!=='keeper-haunting');const map=new Map(initialCards.map((c,i)=>[c.id,{...c,sort_order:i}]));for(const c of stored)map.set(c.id,c);
   if(request.method==='GET')return json({cards:[...map.values()].filter(c=>canEdit||c.visibility==='all').sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)),canEdit});
   if(request.method!=='PUT')fail('Метод недоступний.',405);if(!canEdit)fail('Правила редагує ведучий.',403);
-  const id=decodeURIComponent(url.pathname.slice('/api/portal-rules/'.length));const data=await request.json();
+  const id=decodeURIComponent(url.pathname.slice('/api/portal-rules/'.length));if(id==='keeper-haunting')fail('Розділ видалено.',404);const data=await request.json();
   if(!/^[\w-]{1,100}$/.test(id)||!data.title?.trim()||data.title.length>200||typeof data.body!=='string'||data.body.length>40000||!['all','keeper'].includes(data.visibility))fail('Перевір назву, текст і видимість.');
   if(!Array.isArray(data.examples)||data.examples.length>10||data.examples.some(e=>!Number.isFinite(Number(e.value))||Number(e.value)<1||Number(e.value)>99))fail('Перевір приклади кидків.');
   const card=await put(ctx,'rules',{...map.get(id),title:data.title.trim(),body:data.body,visibility:data.visibility,examples:data.examples,updated_at:now()},id);return json({card});

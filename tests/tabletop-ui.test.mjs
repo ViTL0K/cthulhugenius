@@ -25,7 +25,7 @@ test('table layout moves the live nodes and restores them with drafts, controls 
 });
 test('audio shortcut controls proxy the original player without cloning or reloading it',async()=>{
  const s=screen(),toolbox=s.document.querySelector('.toolbox'),home=toolbox.parentElement,original=s.document.querySelector('#audioToggle'),volume=s.document.querySelector('#audioVolume');let play=0,levels=0;original.addEventListener('click',()=>play++);volume.addEventListener('input',()=>levels++);s.table.setEnabled(true);await flush();
- assert.equal(toolbox.parentElement,home);const mini=s.document.querySelector('.vtt-mini-audio');mini.querySelectorAll('button')[1].click();assert.equal(play,1);const range=mini.querySelector('input');range.value='23';range.dispatchEvent(new s.window.Event('input'));assert.equal(volume.value,'23');assert.equal(levels,1);s.table.dispose();
+ assert.equal(toolbox.parentElement,home);const mini=s.document.querySelector('.vtt-mini-audio');mini.querySelectorAll('button')[1].click();assert.equal(play,1);const range=mini.querySelector('input[aria-label="Гучність музики"]');range.value='23';range.dispatchEvent(new s.window.Event('input'));assert.equal(volume.value,'23');assert.equal(levels,1);s.table.dispose();
 });
 test('disabled/background tables do not poll and delayed snapshots from another room are discarded',async()=>{
  const s=screen();await s.table.refresh();assert.equal(s.calls.length,0);s.table.setEnabled(true);await flush();assert.equal(s.calls.length,1);s.table.setEnabled(false);s.timers.forEach(fn=>fn());assert.equal(s.calls.length,1);s.table.dispose();
@@ -69,4 +69,11 @@ test('players can still place and remove only their own token from the remaining
  const s=screen();s.snapshot.participants.push({user_id:'bob',role:'player',display_name:'Bob'});s.snapshot.tokens=[{user_id:'alice',x:.2,y:.3,revision:2}];s.table.setEnabled(true);await flush();
  const select=s.document.querySelector('.vtt-map-toolbar select[aria-label="Фішка персонажа"]');assert.deepEqual([...select.options].map(option=>option.value),['alice']);
  const remove=[...s.document.querySelectorAll('.vtt-map-toolbar button')].find(button=>button.textContent==='Прибрати фішку');assert.equal(remove.disabled,false);remove.click();await flush();const request=s.calls.find(call=>call.name==='remove_tabletop_token');assert.equal(request.args.user_id,'alice');assert.equal(request.args.scene_id,'room-map');assert.equal(request.args.revision,2);s.table.dispose();
+});
+
+test('one current-track player shows its starter and proxies seeking; the note rail opens only the mixer drawer',async()=>{
+ const s=screen();s.state.audioSharedTrack={label:'Rain'};s.state.audioStartedBy='alice';s.state.audioController='keeper';const seek=s.document.querySelector('#audioSeek');seek.max='240';seek.value='30';seek.disabled=false;s.document.querySelector('#audioTime').textContent='0:30 / 4:00';let sought=0;seek.addEventListener('change',()=>sought++);
+ s.table.setEnabled(true);await flush();assert.equal(s.document.querySelectorAll('.vtt-mini-audio').length,1);assert.equal(s.document.querySelector('.vtt-footer .vtt-mini-audio'),null);assert.equal(s.document.querySelector('.vtt-header-tools .vtt-mini-audio'),null);
+ const player=s.document.querySelector('.vtt-now-playing');assert.match(player.textContent,/Rain/);assert.match(player.textContent,/Alice/);assert.match(player.textContent,/0:30 \/ 4:00/);const progress=player.querySelector('[aria-label="Позиція аудіотреку"]');progress.value='70';progress.dispatchEvent(new s.window.Event('change'));assert.equal(seek.value,'70');assert.equal(sought,1);
+ s.document.querySelector('.vtt-rail [aria-label="Аудіомікшер"]').click();assert.equal(s.document.querySelector('.room').classList.contains('vtt-audio-open'),true);assert.equal(s.document.querySelector('#audioPanel').open,true);assert.equal(s.document.querySelector('.vtt-drawer').hidden,false);s.document.querySelector('.vtt-drawer-close').click();assert.equal(s.document.querySelector('.room').classList.contains('vtt-audio-open'),false);s.table.dispose();
 });

@@ -1,7 +1,13 @@
-/* Translations of built-in rules; original saved card text is never rewritten. */
+/* Built-in game-rule translations; saved card text is never rewritten. */
 window.cthLocale.registerUI({
-  "＋ Створити": ["＋ Создать", "＋ Create"],
-  "Створити картку": ["Создать карточку", "Create card"],
+  "＋ Створити": [
+    "＋ Создать",
+    "＋ Create"
+  ],
+  "Створити картку": [
+    "Создать карточку",
+    "Create card"
+  ],
   "Перша гра та лист дослідника": [
     "Первая игра и лист исследователя",
     "Your first game and investigator sheet"
@@ -209,62 +215,6 @@ window.cthLocale.registerUI({
   "Легка — 1К3, середня — 1К6, важка — 1К10, смертельна — 2К10, критична — 4К10, найвища — 8К10.": [
     "Лёгкая — 1К3, средняя — 1К6, тяжёлая — 1К10, смертельная — 2К10, критическая — 4К10, высшая — 8К10.",
     "Minor: 1D3; moderate: 1D6; severe: 1D10; deadly: 2D10; critical: 4D10; extreme: 8D10."
-  ],
-  "Пам’ятка Вартового · «Привиддя»": [
-    "Памятка Хранителя · «Призраки»",
-    "Keeper reference · The Haunting"
-  ],
-  "Таймінг нульової сесії": [
-    "План нулевой сессии",
-    "Session zero timing"
-  ],
-  "10–15 хв: домовитися про тон жахів і правила безпеки, включно зі стоп-словом.": [
-    "10–15 мин: договориться о тоне ужасов и правилах безопасности, включая стоп-слово.",
-    "10–15 min: agree on the tone of horror and safety rules, including a stop word."
-  ],
-  "15–25 хв: вибрати готові листи, розібрати ОЗ, ГЗД і три головні вміння кожного дослідника.": [
-    "15–25 мин: выбрать готовые листы, разобрать ОЗ, РАС и три главных навыка каждого исследователя.",
-    "15–25 min: choose pre-generated sheets and review HP, SAN and each investigator's three main skills."
-  ],
-  "15–25 хв: зіграти тестову сцену поза сюжетом. Наприклад, знайти пакунок у коморі, спробувати перекид і перевірку ГЗД та провести один бій.": [
-    "15–25 мин: сыграть пробную сцену вне сюжета. Например, найти свёрток в кладовой, попробовать повторный бросок и проверку РАС и провести один бой.",
-    "15–25 min: play a practice scene outside the plot. For example, find a parcel in a storeroom, try pushing a roll and making a SAN roll, and play through one combat."
-  ],
-  "Решта часу: перевірити кнопки кидків на сайті й відповісти на запитання.": [
-    "Остальное время: проверить кнопки бросков на сайте и ответить на вопросы.",
-    "Remaining time: test the site's dice buttons and answer questions."
-  ],
-  "Коли гравці діють несподівано": [
-    "Когда игроки действуют неожиданно",
-    "When players act unexpectedly"
-  ],
-  "Уточни мету й спосіб дії. Очевидне стається одразу, ризиковане вирішує один кидок. Якщо дія неможлива, опиши перешкоду. Якщо гравці йдуть до будинку раніше за бібліотеку, дай їм оглянути доступне. Зачіпки в бібліотеці дочекаються.": [
-    "Уточни цель и способ действия. Очевидное происходит сразу, рискованное решает один бросок. Если действие невозможно, опиши препятствие. Если игроки идут к дому раньше библиотеки, дай им осмотреть доступное. Зацепки в библиотеке подождут.",
-    "Clarify the goal and approach. Obvious actions happen immediately; risky actions take one roll. If an action is impossible, describe the obstacle. If the players visit the house before the library, let them inspect what is accessible. The library clues can wait."
-  ],
-  "Шпаргалка по сторінках сценарію": [
-    "Шпаргалка по страницам сценария",
-    "Scenario page reference"
-  ],
-  "Місто та будинок (с. 17–28): звірити джерела роздаток.": [
-    "Город и дом (с. 17–28): сверить источники раздаток.",
-    "Town and house (pp. 17–28): check handout sources."
-  ],
-  "Пастки та явища (с. 23–28): виписати тригери й втрати ОЗ та ГЗД.": [
-    "Ловушки и явления (с. 23–28): выписать триггеры и потери ОЗ и РАС.",
-    "Traps and manifestations (pp. 23–28): note triggers and HP/SAN losses."
-  ],
-  "Летючий ніж (с. 26): звірити порядок атаки й перехоплення.": [
-    "Летающий нож (с. 26): сверить порядок атаки и перехвата.",
-    "Flying knife (p. 26): check the attack and interception sequence."
-  ],
-  "Зустріч із Корбітом (с. 28–31): звірити характеристики, захист і перевірку ГЗД 1/1К8 при пробудженні.": [
-    "Встреча с Корбиттом (с. 28–31): сверить характеристики, защиту и проверку РАС 1/1К8 при пробуждении.",
-    "Encounter with Corbitt (pp. 28–31): check characteristics, defenses and the 1/1D8 SAN roll on awakening."
-  ],
-  "Фінал і спалахи (с. 29–30): таблиця спалахів, перевірка реальності (провал — мінус 1 ГЗД і новий спалах), нагорода за перемогу (+1К6 ГЗД).": [
-    "Финал и приступы (с. 29–30): таблица приступов, проверка реальности (провал — минус 1 РАС и новый приступ), награда за победу (+1К6 РАС).",
-    "Finale and bouts (pp. 29–30): bout table, reality check (failure costs 1 SAN and triggers another bout), reward for victory (+1D6 SAN)."
   ],
   "Дані та портрет": [
     "Данные и портрет",
@@ -501,5 +451,9 @@ window.cthLocale.registerUI({
   "Провал": [
     "Провал",
     "Failure"
+  ],
+  "Створення свого героя": [
+    "Создание своего героя",
+    "Create your character"
   ]
 });
