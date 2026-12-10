@@ -5,6 +5,7 @@ import { handleMaterialLibrary, libraryFileAccess, ensureMaterialLibrary } from 
 import { accountRole } from './site-account.mjs';
 import { sessionUser } from './google-auth.mjs';
 import { handleRooms } from './rooms.mjs';
+import { tabletopRpc } from './tabletop.mjs';
 import { initialCards } from './rule-seed.mjs';
 
 const schemas = new WeakMap();
@@ -180,6 +181,7 @@ async function rpc(ctx,name,a,request,env){
     await put(ctx,'game_character_sheets',{...sheet,assigned_user_id:a.target_user||null});await event(ctx,sheet.game_id,'character-sheet-assigned');return null;
   }
   const game=a.target_game;const m=access(ctx,game);
+  if(['get_tabletop_state','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token'].includes(name))return tabletopRpc(ctx,name,a);
   if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
   if(name==='set_room_schedule'){
     access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'Europe/Kyiv';
@@ -299,6 +301,7 @@ async function realtime(ctx,request,input){
     if(input.event==='scene-marker')access(ctx,game,true);
     if(input.event==='participant-photo'&&input.payload?.user_id!==ctx.user.id)access(ctx,game,true);
     let payload=input.payload;
+    if(input.event==='tabletop-marker'){const p=input.payload;if(!p||typeof p.scene_id!=='string'||p.scene_id.length>80||![p.x,p.y].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1))fail('Перевір позицію мітки.');payload={scene_id:p.scene_id,x:p.x,y:p.y,user_id:ctx.user.id,name:member(ctx,game).display_name};}
     if(input.event==='audio-state'){
       const current=(await raw(ctx,'room_audio',game))[0]?.payload;
       try{payload=normalizeAudioCommand(input.payload,ctx.user.id,Math.max(Date.now(),(current?.sent_at||0)+1));}catch(error){fail(error.message);}

@@ -250,6 +250,7 @@
   return {
    activate(scope){if(scope.gameId===room&&scope.userId===user&&scope.role===role)return;window.closeMaterialImage?.();generation++;for(const open of editors){open.close();open.remove();}editors.clear();dialog?.close();dialog=null;knownMaterialIds=null;room=scope.gameId;user=scope.userId;role=scope.role;parent=null;category=null;page=0;version='';data=null;detail=null;generation++;busy=false;restore();render();void refresh(true);},
    show(){showLibrary();},
+   create(){if(role==='keeper')return edit();},
    async importAsset(asset){if(role!=='keeper')return;const prefill={kind:'entry',title:asset.title||asset.name||'Матеріал',body:asset.note||'',file_path:asset.sourceFilePath||''};if(asset.type?.startsWith('image/')&&asset.url?.startsWith('data:image/')){prefill.image=await resized(asset.url,1800,900000);prefill.cover_source=await resized(asset.url,1200,280000);}await edit(null,prefill);},
    dispose(){window.closeMaterialImage?.();window.removeEventListener?.('online',reconnect);clearInterval(timer);for(const open of editors)open.remove();editors.clear();dialog?.remove();browserDialog?.remove();root.remove();}
   };
