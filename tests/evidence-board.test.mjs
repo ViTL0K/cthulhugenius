@@ -24,7 +24,7 @@ test('threads connect only two evidence objects in the same active scene, dedupl
  assert.equal((await f.call('bob','remove_evidence_object',{id:b,revision:1})).status,200);assert.deepEqual((await f.call('alice','get_tabletop_state')).data.evidence.links,[]);
 });
 test('invalid geometry/content is rejected and evidence stays scoped to its active scene',async()=>{
- const f=scene();for(const patch of [{x:-1},{w:0},{x:.9,w:.2},{h:'0.2'},{image:'https://invalid.test/photo'},{image:'x'.repeat(550001)},{body:'x'.repeat(12001)}])assert.equal((await f.call('alice','add_evidence_object',f.object(patch))).status,400);
+ const f=scene();for(const patch of [{x:-2},{w:0},{x:1.9,w:.2},{h:'0.2'},{image:'https://invalid.test/photo'},{image:'x'.repeat(550001)},{body:'x'.repeat(12001)}])assert.equal((await f.call('alice','add_evidence_object',f.object(patch))).status,400);
  const board=(await f.call('keeper','save_tabletop_scene',{scene_id:undefined,title:'Evidence',image:''})).data.id;
  assert.equal((await f.call('alice','add_evidence_object',f.object())).status,409);
  const id=(await f.call('alice','add_evidence_object',{...f.object(),scene_id:board})).data.id;

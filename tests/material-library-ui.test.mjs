@@ -6,7 +6,7 @@ import {parseHTML} from 'linkedom';
 import worker from '../worker.mjs';
 import {setup,game,tiny,origin} from './library-helper.mjs';
 const flush=async()=>{for(let n=0;n<10;n++)await new Promise(resolve=>setTimeout(resolve,5));};
-function dom(fixture,user,storage=new Map(),onOpenMap=null){
+function dom(fixture,user,storage=new Map(),onOpenMap=null,callbacks={}){
  let network=null;
  const {window,document}=parseHTML('<html><body><section id="mount"></section></body></html>');
  Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,get(){return [...this.querySelectorAll('option')].find(o=>o.hasAttribute('selected'))?.value||this.querySelector('option')?.value||'';},set(v){for(const o of this.querySelectorAll('option'))o.toggleAttribute('selected',o.value===String(v));}});
@@ -20,7 +20,7 @@ function dom(fixture,user,storage=new Map(),onOpenMap=null){
  const context=vm.createContext({sessionStorage,window:fakeWindow,document,Image,FileReader,URLSearchParams,AbortSignal,console,confirm:()=>true,setInterval:fn=>{ticks.push(fn);return ticks.length;},clearInterval(){},fetch:(url,options={})=>network?network(url,options):worker.fetch(new Request(origin+url,{...options,headers:{...options.headers,Origin:origin,Cookie:'__Host-poklik-session='+fixture.tokens[user]}}),fixture.env)});
  vm.runInContext(readFileSync(new URL('../public/material-image-viewer.js',import.meta.url),'utf8'),context);
  vm.runInContext(readFileSync(new URL('../public/material-library.js',import.meta.url),'utf8'),context);
- const library=fakeWindow.createRoomMaterialLibrary({mount:document.querySelector('#mount'),onOpenMap,onError:e=>errors.push(e)});library.activate({gameId:game,userId:user,role:user==='keeper'?'keeper':'player'});
+ const library=fakeWindow.createRoomMaterialLibrary({mount:document.querySelector('#mount'),onOpenMap,...callbacks,onError:e=>errors.push(e)});library.activate({gameId:game,userId:user,role:user==='keeper'?'keeper':'player'});
  return {window,document,library,ticks,errors,draws,network:fn=>network=fn,storage};
 }
 test('player navigates nested cards and a revoked card disappears from the detail view',async()=>{
@@ -219,3 +219,12 @@ test('a cover caption needs no upload, persists after access edits, and can be e
  test('both room roles can open the map from the materials toolbar',async()=>{
  const f=setup();for(const user of ['keeper','alice']){let opened=0;const ui=dom(f,user,new Map(),()=>opened++);await flush();const toolbar=ui.document.querySelector('.library-toolbar');toolbar.querySelector('[aria-label="Карта кімнати"]').click();assert.equal(opened,1);assert.equal(!!toolbar.querySelector('[aria-label="Додати матеріал"]'),user==='keeper');ui.library.dispose();}
  });
+
+
+test('handouts pin to the table, open in a compact preview without navigating the library, and disappear after revocation',async()=>{
+ const fixture=setup();let card=(await fixture.create({title:'Letter',kind:'entry',audience:'all',body:'A clue on the table'})).card;const pinned=[];let returned=0;const ui=dom(fixture,'alice',new Map(),null,{onPin:async id=>pinned.push(id),onReturn:()=>returned++});await flush();
+ ui.library.show();ui.document.querySelector('.library-pin').click();await flush();assert.equal(pinned[0],card.id);assert.equal(ui.document.querySelector('.library-browser'),null);
+ await ui.library.openOnTable(card.id);assert.ok(ui.document.querySelector('.library-table-preview'));assert.match(ui.document.querySelector('.library-table-preview').textContent,/A clue on the table/);assert.ok(ui.document.querySelector('.library-grid'));
+ card=(await fixture.edit(card,{audience:'hidden'})).card;ui.ticks[0]();await flush();assert.equal(ui.document.querySelector('.library-table-preview'),null);
+ ui.library.show();[...ui.document.querySelectorAll('.library-browser-head button')].find(button=>button.textContent==='До ігрового столу').click();assert.equal(returned,1);ui.library.dispose();
+});

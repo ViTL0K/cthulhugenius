@@ -10,7 +10,7 @@
   do{canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);result=canvas.toDataURL('image/webp',quality);ratio*=.8;}while(result.length>maxLength&&canvas.width>40);if(result.length>maxLength)throw Error('Зображення завелике. Обери менший файл.');return result;
  }
  async function readFile(file){if(!file?.type.startsWith('image/'))throw Error('Обери файл зображення.');if(file.size>25*1024*1024)throw Error('Обери зображення до 25 МБ.');return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Не вдалося прочитати файл.'));reader.readAsDataURL(file);});}
- window.createRoomMaterialLibrary=({mount,onOpenMap=null,onError=()=>{},isActive=()=>true,onCount=()=>{},onNotify=()=>{}})=>{
+ window.createRoomMaterialLibrary=({mount,onOpenMap=null,onPin=null,onReturn=null,onError=()=>{},isActive=()=>true,onCount=()=>{},onNotify=()=>{}})=>{
   let knownMaterialIds=null;
   let room='',user='',role='',parent=null,page=0,version='',data=null,detail=null,managing=false,busy=false,generation=0,dialog=null,category=null,dragged=null;
   const root=make('div',undefined,'material-library');mount.append(root);
@@ -91,7 +91,7 @@
    const grid=make('div',undefined,'library-grid');viewport.append(grid);
    if(!data.cards.length){const text=role==='keeper'?'У цій картці ще немає підкарток. Створи перший матеріал.':category!==null?'У цій категорії поки немає відкритих матеріалів.':parent?'Вартовий ще не відкрив вам матеріалів у цій локації. Очікуйте на зачіпки під час розслідування.':'Вартовий ще не відкрив вам жодних матеріалів. Очікуйте на зачіпки під час розслідування';if(role!=='keeper'||parent)grid.append(make('p',text,'library-empty-player'));}
    if(role==='keeper'&&!parent&&data.legacyAvailable){const legacy=button('Перенести раніше додані матеріали',e=>action(e.currentTarget,async()=>{await api('/import-legacy',{method:'POST',body:'{}'});await refresh(true);}));legacy.className='btn library-legacy-import';viewport.append(legacy);}
-   for(const card of data.cards){const article=make('article',undefined,'library-tile');const open=button('',()=>openCard(card),'library-card');open.append(cover(card),make('span',card.title,'library-card-title'));open.setAttribute('aria-label',(card.kind==='category'?'Відкрити картку з підкартками: ':'Відкрити картку: ')+card.title);article.append(open,make('span',String(page*48+data.cards.indexOf(card)+1),'library-number'));
+   for(const card of data.cards){const article=make('article',undefined,'library-tile');const open=button('',()=>openCard(card),'library-card');open.append(cover(card),make('span',card.title,'library-card-title'));open.setAttribute('aria-label',(card.kind==='category'?'Відкрити картку з підкартками: ':'Відкрити картку: ')+card.title);article.append(open,make('span',String(page*48+data.cards.indexOf(card)+1),'library-number'));if(onPin)article.append(button(t('На ігровий стіл'),()=>void pin(card.id),'btn library-pin'));
     if(role==='keeper'&&card.child_counts){const count=card.child_counts;const label=make('span',count.open+' / '+count.hidden,'library-child-count');label.title=t('Відкрито / приховано');label.setAttribute('aria-label',label.title+': '+label.textContent);article.append(label);}
     if(role==='keeper'){const badge=button(card.audience==='hidden'?'◉ Приховано':card.audience==='selected'?'◈ Обраним гравцям':'◎ Усім гравцям',()=>quickAccess(card), 'library-access '+card.audience);badge.setAttribute('aria-label','Доступ: '+card.title);badge.setAttribute('aria-haspopup','dialog');article.append(badge);
      if(managing){const controls=make('div',undefined,'library-tile-tools');controls.append(button('Редагувати',()=>edit(card.id)),button('Видалити',e=>action(e.currentTarget,()=>removeCard(card)),'btn danger'));article.append(controls);}}
@@ -104,14 +104,14 @@
   }
   function renderDetail(viewport){const card=detail;viewport.append(button('Назад до вкладки',()=>{detail=null;remember();render();}));const article=make('article',undefined,'library-detail');article.append(make('h2',card.title));renderContent(article,card);
    if(card.file_url){if(card.file_type==='application/pdf'){const frame=make('iframe',undefined,'library-pdf');frame.src=card.file_url;frame.title=card.title;article.append(frame);}else if(card.file_type?.startsWith('image/')){const image=make('img',undefined,'library-detail-image');image.src=card.file_url;image.alt=card.title;article.append(image);}const link=make('a','Відкрити прикріплений файл','btn');link.href=card.file_url;link.target='_blank';link.rel='noopener';article.append(link);}
-   if(role==='keeper')article.append(button('Редагувати картку',()=>edit(card.id),'btn primary'));viewport.append(article);
+   if(role==='keeper')article.append(button('Редагувати картку',()=>edit(card.id),'btn primary'));if(onPin)article.append(button(t('На ігровий стіл'),()=>void pin(card.id)));viewport.append(article);
   }
   async function refresh(force=false){if(!room||busy)return;const token=generation;busy=true;try{const query=new URLSearchParams({page:String(page)});if(parent)query.set('parent',parent);if(category!==null)query.set('category',category);if(version&&!force)query.set('known',version);const result=await api('?'+query);if(token!==generation)return;if(result.unchanged)return;if(!Array.isArray(result.cards)||!Array.isArray(result.crumbs)||typeof result.canEdit!=='boolean'||typeof result.version!=='string')throw Error('Неповна відповідь сервера. Повторюємо синхронізацію.');if(Array.isArray(result.availableMaterials)){
       const next=new Set(result.availableMaterials.map(card=>card.id));
       if(knownMaterialIds){const added=result.availableMaterials.filter(card=>!knownMaterialIds.has(card.id));if(added.length)onNotify(t('Нові матеріали')+': '+added.map(card=>card.title).slice(0,3).join(', ')+(added.length>3?'…':''));}
       knownMaterialIds=next;
     }
-    if(data?.version&&data.version!==result.version)forget();data=result;role=result.canEdit?'keeper':'player';version=result.version;
+    if(data?.version&&data.version!==result.version){forget();for(const preview of document.querySelectorAll('.library-table-preview')){try{await api('/cards/'+preview.dataset.materialId);}catch(error){if(error.status===404)preview.close();else throw error;}}}data=result;role=result.canEdit?'keeper':'player';version=result.version;
     if(detail){const id=detail.id;try{const updated=(await api('/cards/'+id)).card;if(token===generation&&detail?.id===id)detail=updated;}catch(error){if(error.status!==404)throw error;if(detail?.id===id){detail=null;window.closeMaterialImage?.();}}}
     if(token!==generation)return;
     remember();render();onCount(result.cards.length);
@@ -147,9 +147,11 @@
   function showLibrary(){
    if(browserDialog?.open){void go(null);return;}
    browserDialog=make('dialog',undefined,'library-browser');browserDialog.setAttribute('aria-label','Матеріали сесії');
-   const top=make('div',undefined,'library-browser-head');top.append(make('h2','Матеріали сесії'),button('Закрити',()=>browserDialog.close()));
+   const top=make('div',undefined,'library-browser-head');top.append(make('h2','Матеріали сесії'),button(t('До ігрового столу'),()=>{browserDialog.close();onReturn?.();}),button('Закрити',()=>browserDialog.close()));
    browserDialog.append(top,root);document.body.append(browserDialog);browserDialog.addEventListener('close',()=>{detail=null;remember();render();mount.append(root);browserDialog.remove();browserDialog=null;});browserDialog.showModal();void go(null);
   }
+  async function pin(id){try{await onPin?.(id);browserDialog?.close();}catch(error){onError(error.message);}}
+  async function openOnTable(id){const current=room,token=generation;try{const card=(await api('/cards/'+id)).card;if(current!==room||token!==generation)return;const preview=make('dialog',undefined,'library-browser library-table-preview'),head=make('div',undefined,'library-browser-head'),content=make('article',undefined,'library-detail');head.append(make('h2',card.title),button(t('Закрити'),()=>preview.close()));renderContent(content,card);if(card.file_url){if(card.file_type==='application/pdf'){const frame=make('iframe',undefined,'library-pdf');frame.src=card.file_url;frame.title=card.title;content.append(frame);}else if(card.file_type?.startsWith('image/')){const image=make('img',undefined,'library-detail-image');image.src=card.file_url;image.alt=card.title;content.append(image);}const link=make('a',t('Відкрити прикріплений файл'),'btn');link.href=card.file_url;link.target='_blank';link.rel='noopener';content.append(link);}preview.append(head,content);document.body.append(preview);preview.addEventListener('close',()=>preview.remove());preview.dataset.materialId=id;preview.showModal();}catch(error){onError(error.message);}}
   async function edit(id,prefill={},options={}){if(role!=='keeper')return;const startRoom=room,startGeneration=generation;let loaded;try{if(id)loaded=(await api('/cards/'+id)).card;}catch(error){onError(error.message);return;}if(startRoom!==room||startGeneration!==generation)return;let card=id?loaded:{kind:'category',parent_id:parent,title:'',body:'',audience:'hidden',targets:[],cover_source:'',cover_thumb:'',crop:{zoom:1,x:.5,y:.5},image:'',...prefill};
    const editingRoom=room,editingGeneration=generation,previousDialog=options.nested&&dialog?.open?dialog:null;if(dialog&&!options.nested){dialog.close();dialog.remove();}
    let dirty=false,editor;const closeEditor=()=>{if(!dirty||confirm(t('Закрити без збереження змін?')))editor.close();};
@@ -248,8 +250,8 @@
   const timer=setInterval(()=>{if(room&&isActive()&&!document.hidden&&!dialog?.open&&!dragged)void refresh();},3500);
   const reconnect=()=>{if(room&&isActive())void refresh(true);};window.addEventListener?.('online',reconnect);
   return {
-   activate(scope){if(scope.gameId===room&&scope.userId===user&&scope.role===role)return;window.closeMaterialImage?.();generation++;for(const open of editors){open.close();open.remove();}editors.clear();dialog?.close();dialog=null;knownMaterialIds=null;room=scope.gameId;user=scope.userId;role=scope.role;parent=null;category=null;page=0;version='';data=null;detail=null;generation++;busy=false;restore();render();void refresh(true);},
-   show(){showLibrary();},
+   activate(scope){if(scope.gameId===room&&scope.userId===user&&scope.role===role)return;window.closeMaterialImage?.();for(const view of document.querySelectorAll('.library-table-preview'))view.close();generation++;for(const open of editors){open.close();open.remove();}editors.clear();dialog?.close();dialog=null;knownMaterialIds=null;room=scope.gameId;user=scope.userId;role=scope.role;parent=null;category=null;page=0;version='';data=null;detail=null;generation++;busy=false;restore();render();void refresh(true);},
+   show(){showLibrary();},openOnTable,
    create(){if(role==='keeper')return edit();},
    async importAsset(asset){if(role!=='keeper')return;const prefill={kind:'entry',title:asset.title||asset.name||'Матеріал',body:asset.note||'',file_path:asset.sourceFilePath||''};if(asset.type?.startsWith('image/')&&asset.url?.startsWith('data:image/')){prefill.image=await resized(asset.url,1800,900000);prefill.cover_source=await resized(asset.url,1200,280000);}await edit(null,prefill);},
    dispose(){window.closeMaterialImage?.();window.removeEventListener?.('online',reconnect);clearInterval(timer);for(const open of editors)open.remove();editors.clear();dialog?.remove();browserDialog?.remove();root.remove();}

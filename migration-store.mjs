@@ -185,7 +185,7 @@ async function rpc(ctx,name,a,request,env){
     const result=await put(ctx,'game_character_sheets',{...row,players_visible:a.visible,updated_at:now()});await event(ctx,row.game_id,'character-sheet-access-updated');return {id:result.id,players_visible:result.players_visible};
   }
   const game=a.target_game;const m=access(ctx,game);
-  if(['get_tabletop_state','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
+  if(['get_tabletop_state','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
   if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
   if(name==='set_room_schedule'){
     access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'Europe/Kyiv';
@@ -244,7 +244,8 @@ async function rpc(ctx,name,a,request,env){
     return scenes.map(s=>({...s,cards:(s.cards||[]).filter(c=>(!c.sourceClueId||revealed.some(r=>r.id===c.sourceClueId))&&(!c.targets||c.targets.includes('all')||c.targets.includes(ctx.user.id)||c.targets.includes(m.display_name)))}));
   }
   if(name==='save_room_state'){access(ctx,game,true);if(!Array.isArray(a.next_scenes)||JSON.stringify(a.next_scenes).length>1900000)fail('Дошка завелика для збереження.');await put(ctx,'boards',{game_id:game,scenes:a.next_scenes},game);await event(ctx,game,'scenes-updated');return null;}
-  if(name==='send_room_message'||name==='record_dice_roll'){const row=(await query(ctx,{table:name==='send_room_message'?'room_messages':'dice_rolls',op:'insert',values:{game_id:game,recipient_id:a.target_recipient,visibility:a.target_visibility,body:a.message_body,roll:a.roll_data}}))[0];return name==='record_dice_roll'?row.id:row;}
+  if(name==='record_dice_roll'&&a.event_id){if(!/^[a-f0-9-]{36}$/.test(a.event_id))fail('Некоректний номер кидка.');const previous=await ctx.db.prepare("SELECT data FROM migration_records WHERE table_name='dice_rolls' AND record_id=?").bind(a.event_id).first();if(previous){const row=JSON.parse(previous.data);if(row.game_id!==game||row.actor_id!==ctx.user.id)fail('Кидок недоступний.',403);return row.id;}}
+  if(name==='send_room_message'||name==='record_dice_roll'){const row=(await query(ctx,{table:name==='send_room_message'?'room_messages':'dice_rolls',op:'insert',values:{...(name==='record_dice_roll'&&a.event_id?{id:a.event_id}:{}),game_id:game,recipient_id:a.target_recipient,visibility:a.target_visibility,body:a.message_body,roll:a.roll_data}}))[0];return name==='record_dice_roll'?row.id:row;}
   if(name==='set_my_display_name'||name==='keeper_rename_player'){
     if(name==='keeper_rename_player')access(ctx,game,true);const target=name==='set_my_display_name'?ctx.user.id:a.target_player;
     const n=String(a.new_name||'').trim();if(!n||Array.from(n).length>24)fail('Вкажи ім’я до 24 символів.');

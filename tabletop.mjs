@@ -5,6 +5,7 @@ const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});}
 async function ensure(db){
  if(!schemas.has(db))schemas.set(db,db.batch([
   db.prepare('CREATE TABLE IF NOT EXISTS tabletop_scenes(id TEXT PRIMARY KEY,game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,title TEXT NOT NULL,image TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS tabletop_canvas(game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,scene_id TEXT NOT NULL,scale INTEGER NOT NULL DEFAULT 3,PRIMARY KEY(game_id,scene_id))'),
   db.prepare('CREATE INDEX IF NOT EXISTS tabletop_scene_room ON tabletop_scenes(game_id,created_at)'),
   db.prepare("CREATE TABLE IF NOT EXISTS tabletop_rooms(game_id TEXT PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,active_scene TEXT NOT NULL DEFAULT 'room-map',revision INTEGER NOT NULL DEFAULT 1)"),
   db.prepare('CREATE TABLE IF NOT EXISTS tabletop_tokens(game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,scene_id TEXT NOT NULL,user_id TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,revision INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(game_id,scene_id,user_id),FOREIGN KEY(game_id,user_id) REFERENCES game_members(game_id,user_id) ON DELETE CASCADE)')
@@ -31,12 +32,17 @@ export async function tabletopRpc(ctx,name,args){
  const game=args.target_game,member=ctx.members.find(m=>m.game_id===game);if(!member)fail('Кімната недоступна.',403);
  const db=ctx.db,keeper=member.role==='keeper';await ensure(db);await ensureEvidence(db);const room=await table(db,game);
  if(['add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return evidenceRpc(ctx,name,args,room,keeper);
+ if(name==='set_tabletop_canvas'){
+  if(!keeper)fail('Сценами керує ведучий.',403);if(!await scene(db,game,args.scene_id))fail('Сцену не знайдено.',404);if(!Number.isInteger(args.scale)||args.scale<1||args.scale>10)fail('Розмір полотна: від 1 до 10.');
+  await db.prepare('INSERT INTO tabletop_canvas(game_id,scene_id,scale) VALUES(?,?,?) ON CONFLICT(game_id,scene_id) DO UPDATE SET scale=excluded.scale').bind(game,args.scene_id,args.scale).run();return {ok:true};
+ }
  if(name==='get_tabletop_state'){
   const active=await scene(db,game,room.active_scene)||await scene(db,game,'room-map');
+  active.canvas_scale=(await db.prepare('SELECT scale FROM tabletop_canvas WHERE game_id=? AND scene_id=?').bind(game,active.id).first())?.scale||3;
   const same=args.known_scene===active.id&&String(args.known_revision)===String(active.revision);if(same)delete active.image;
   const scenes=keeper?[{id:'room-map',title:'Карта кімнати',revision:null},...(await db.prepare('SELECT id,title,revision FROM tabletop_scenes WHERE game_id=? ORDER BY created_at,id').bind(game).all()).results]:[{id:active.id,title:active.title,revision:active.revision}];
   const tokens=(await db.prepare('SELECT t.user_id,t.x,t.y,t.revision FROM tabletop_tokens t JOIN game_members m ON m.game_id=t.game_id AND m.user_id=t.user_id WHERE t.game_id=? AND t.scene_id=? ORDER BY t.user_id').bind(game,active.id).all()).results;
-  return {scene:active,scenes,tokens,evidence:await evidenceSnapshot(db,game,active.id),participants:await participants(db,game),canEdit:keeper,revision:room.revision};
+  return {scene:active,scenes,tokens,evidence:await evidenceSnapshot(ctx,game,active.id,keeper),participants:await participants(db,game),canEdit:keeper,revision:room.revision};
  }
  if(['save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene'].includes(name)){
   if(!keeper)fail('Сценами керує ведучий.',403);
@@ -65,7 +71,8 @@ export async function tabletopRpc(ctx,name,args){
   if(name==='remove_tabletop_token'){
    const result=await db.prepare('DELETE FROM tabletop_tokens WHERE game_id=? AND scene_id=? AND user_id=? AND revision=?').bind(game,args.scene_id,user,args.revision).run();if(!result.meta.changes)fail('Фішку вже змінено.',409);return {ok:true};
   }
-  if(![args.x,args.y].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1))fail('Перевір позицію фішки.');
+  const scale=(await db.prepare('SELECT scale FROM tabletop_canvas WHERE game_id=? AND scene_id=?').bind(game,args.scene_id).first())?.scale||3,min=(1-scale)/2,max=1-min;
+  if(![args.x,args.y].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max))fail('Перевір позицію фішки.');
   const previous=await db.prepare('SELECT revision FROM tabletop_tokens WHERE game_id=? AND scene_id=? AND user_id=?').bind(game,args.scene_id,user).first();if((previous?.revision||0)!==args.revision)fail('Фішку вже пересунуто.',409);
   const result=await db.prepare('INSERT INTO tabletop_tokens(game_id,scene_id,user_id,x,y) VALUES(?,?,?,?,?) ON CONFLICT(game_id,scene_id,user_id) DO UPDATE SET x=excluded.x,y=excluded.y,revision=tabletop_tokens.revision+1 WHERE tabletop_tokens.revision=?').bind(game,args.scene_id,user,args.x,args.y,args.revision).run();if(!result.meta.changes)fail('Фішку вже пересунуто.',409);return {ok:true};
  }

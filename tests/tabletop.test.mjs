@@ -34,7 +34,7 @@ test('players move only their own tokens, keeper moves all; stale/out-of-range/c
  assert.equal((await f.rpc('keeper','move_tabletop_token',{...move,x:.75,revision:1})).status,200);
  const row=(await f.rpc('bob','get_tabletop_state')).data.tokens[0];assert.equal(row.x,.75);assert.equal(row.revision,2);
  assert.equal((await f.rpc('keeper','move_tabletop_token',{...move,user_id:'outside'})).status,404);
- for(const point of [{x:-.1},{y:1.01},{x:'0.2'},{x:null}])assert.equal((await f.rpc('alice','move_tabletop_token',{...move,...point,revision:2})).status,400);
+ for(const point of [{x:-1.1},{y:2.01},{x:'0.2'},{x:null}])assert.equal((await f.rpc('alice','move_tabletop_token',{...move,...point,revision:2})).status,400);
  assert.equal((await f.rpc('alice','move_tabletop_token',{...move,target_game:otherGame})).status,403);
  assert.equal((await f.rpc('bob','remove_tabletop_token',{...move,revision:2})).status,403);
  assert.equal((await f.rpc('alice','remove_tabletop_token',{...move,revision:2})).status,200);assert.deepEqual((await f.rpc('keeper','get_tabletop_state')).data.tokens,[]);
