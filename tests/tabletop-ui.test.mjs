@@ -35,7 +35,7 @@ test('the new layout adds no external imagery, hard-coded palette or font-family
 });
 
 test('a delayed snapshot from the previous room cannot replace the active table',async()=>{
- const s=screen();let finish;s.setResponse(()=>new Promise(resolve=>finish=resolve));s.table.setEnabled(true);s.state.gameId='another-room';const next=structuredClone(s.snapshot);next.scene.title='New room map';s.setResponse(()=>next);await s.table.refresh(true);finish(s.snapshot);await flush();assert.equal(s.document.querySelector('.vtt-map-world>img').alt,'New room map');s.table.dispose();
+ const s=screen();let finish;s.setResponse(()=>new Promise(resolve=>finish=resolve));s.table.setEnabled(true);s.state.gameId='another-room';const next=structuredClone(s.snapshot);next.scene.title='New room map';s.setResponse(()=>next);await s.table.refresh(true);finish(s.snapshot);await flush();assert.equal(s.document.querySelector('.vtt-map-world').dataset.sceneTitle,'New room map');s.table.dispose();
 });
 
 test('rail closes on repeat toggle, selecting a section and an outside click without hover/focus reopening it',async()=>{
@@ -56,19 +56,17 @@ test('the right journal merges public and authorized private rolls, excludes cha
  publicLog.append(publicLog.querySelector('.diceroll').cloneNode(true));s.table.refreshRolls();assert.equal(log.querySelectorAll('.message').length,2);
  publicLog.replaceChildren();privateRolls.replaceChildren();s.table.refreshRolls();assert.match(log.textContent,/Кидків ще немає/);s.table.dispose();
 });
-test('only scene, full-screen and token controls remain above the canvas; mouse panning/zoom still work',async()=>{
+test('scene and full-screen controls remain above the universal desk; mouse panning/zoom still work',async()=>{
  const s=screen();s.table.setEnabled(true);await flush();const toolbar=s.document.querySelector('.vtt-map-toolbar'),labels=[...toolbar.querySelectorAll('button')].map(b=>b.textContent);
  for(const unwanted of ['За розміром','Рухати мапу','Мітка','+','−','Сітка'])assert.ok(!labels.includes(unwanted),unwanted);
- assert.ok(labels.includes('Повний екран'));assert.ok(labels.includes('Додати фішку'));assert.ok(labels.includes('Прибрати фішку'));assert.ok(labels.includes('+ Сцена'));assert.equal(s.document.querySelectorAll('#dicePanel').length,1);assert.equal(s.document.querySelector('.vtt-main #dicePanel'),null);
+ assert.ok(labels.includes('Повний екран'));assert.ok(!labels.includes('Додати фішку'));assert.ok(!labels.includes('Прибрати фішку'));assert.ok(!labels.includes('+ Дошка доказів'));assert.ok(labels.includes('+ Сцена'));assert.equal(s.document.querySelectorAll('#dicePanel').length,1);assert.equal(s.document.querySelector('.vtt-main #dicePanel'),null);
  const viewport=s.document.querySelector('.vtt-map-viewport'),world=s.document.querySelector('.vtt-map-world');viewport.getBoundingClientRect=()=>({left:0,top:0,width:800,height:500});
  const fire=(name,values)=>{const event=new s.window.Event(name,{bubbles:true,cancelable:true});Object.assign(event,values);viewport.dispatchEvent(event);};
  const initial=world.style.transform;fire('pointerdown',{button:0,clientX:100,clientY:100,pointerId:1});fire('pointermove',{clientX:140,clientY:130});fire('pointerup',{});assert.notEqual(world.style.transform,initial);
  const panned=world.style.transform;fire('wheel',{deltaY:-100,clientX:400,clientY:250});assert.notEqual(world.style.transform,panned);assert.equal(s.calls.some(call=>call.name==='move_tabletop_token'),false);s.table.dispose();
 });
-test('players can still place and remove only their own token from the remaining controls',async()=>{
- const s=screen();s.snapshot.participants.push({user_id:'bob',role:'player',display_name:'Bob'});s.snapshot.tokens=[{user_id:'alice',x:.2,y:.3,revision:2}];s.table.setEnabled(true);await flush();
- const select=s.document.querySelector('.vtt-map-toolbar select[aria-label="Фішка персонажа"]');assert.deepEqual([...select.options].map(option=>option.value),['alice']);
- const remove=[...s.document.querySelectorAll('.vtt-map-toolbar button')].find(button=>button.textContent==='Прибрати фішку');assert.equal(remove.disabled,false);remove.click();await flush();const request=s.calls.find(call=>call.name==='remove_tabletop_token');assert.equal(request.args.user_id,'alice');assert.equal(request.args.scene_id,'room-map');assert.equal(request.args.revision,2);s.table.dispose();
+test('legacy tokens do not render and the active scene selector lives inside scene management',async()=>{
+ const s=screen();s.snapshot.tokens=[{user_id:'alice',x:.2,y:.3,revision:2}];s.table.setEnabled(true);await flush();assert.equal(s.document.querySelector('.vtt-token'),null);assert.equal(s.document.querySelector('[aria-label="Фішка персонажа"]'),null);assert.ok(s.document.querySelector('.vtt-scene-actions [aria-label="Активна сцена"]'));assert.equal(s.document.querySelector('.vtt-map-world>img'),null);s.table.dispose();
 });
 
 test('one bottom player shows its starter, proxies seeking and opens the mixer popup',async()=>{

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import worker from '../worker.mjs';
 import {setup,game,otherGame,origin,tiny} from './library-helper.mjs';
 function screen(){const f=setup();return {...f,rpc:async(user,name,args={})=>{const response=await worker.fetch(new Request(origin+'/api/migration/bridge',{method:'POST',headers:{Origin:origin,Cookie:'__Host-poklik-session='+f.tokens[user],'Content-Type':'application/json'},body:JSON.stringify({kind:'rpc',name,args:{target_game:game,...args}})}),f.env);return {status:response.status,...await response.json()};}};}
-test('tabletop uses the existing room map and keeps scene editing/activation keeper-only',async()=>{
+test('universal desks do not preload room maps and keep scene editing/activation keeper-only',async()=>{
  const f=screen();await f.rpc('keeper','set_room_map',{title:'Місто',image:tiny});
- const initial=await f.rpc('alice','get_tabletop_state');assert.equal(initial.data.scene.title,'Місто');assert.equal(initial.data.scene.image,tiny);assert.equal(initial.data.canEdit,false);
+ const initial=await f.rpc('alice','get_tabletop_state');assert.equal(initial.data.scene.title,'Ігровий стіл');assert.equal(initial.data.scene.image,'');assert.equal(initial.data.canEdit,false);assert.equal((await f.rpc('keeper','get_room_map')).data.image,tiny);
  assert.equal((await f.rpc('outside','get_tabletop_state')).status,403);assert.equal((await f.rpc('alice','save_tabletop_scene',{title:'Fake',image:tiny})).status,403);
  const created=await f.rpc('keeper','save_tabletop_scene',{title:'Будинок',image:tiny});assert.equal(created.status,200);const id=created.data.id;
- const active=(await f.rpc('bob','get_tabletop_state')).data;assert.equal(active.scene.id,id);assert.equal(active.scenes.length,1);assert.equal(active.scene.image,tiny);
+ const active=(await f.rpc('bob','get_tabletop_state')).data;assert.equal(active.scene.id,id);assert.equal(active.scenes.length,1);assert.equal(active.scene.image,'');
  assert.equal((await f.rpc('alice','activate_tabletop_scene',{scene_id:'room-map'})).status,403);
- await f.rpc('keeper','activate_tabletop_scene',{scene_id:'room-map'});assert.equal((await f.rpc('bob','get_tabletop_state')).data.scene.title,'Місто');
+ await f.rpc('keeper','activate_tabletop_scene',{scene_id:'room-map'});assert.equal((await f.rpc('bob','get_tabletop_state')).data.scene.title,'Ігровий стіл');
  assert.ok(!(await f.rpc('keeper','get_tabletop_state',{target_game:otherGame})).data.scenes.some(scene=>scene.id===id));
  assert.equal((await f.rpc('keeper','activate_tabletop_scene',{target_game:otherGame,scene_id:id})).status,404);
 });

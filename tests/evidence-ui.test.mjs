@@ -7,6 +7,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function board(){
  const {window,document}=parseHTML('<html><body><div id="tools"></div><div id="world"></div></body></html>'),calls=[],state={gameId:'room',userId:'alice'};
+ window.HTMLElement.prototype.showModal=function(){this.open=true;};window.HTMLElement.prototype.close=function(){this.open=false;this.dispatchEvent(new window.Event('close'));};
  const context=vm.createContext({window,document,confirm:()=>true,console});vm.runInContext(read('public/evidence-board.js'),context);
  const api=window.createEvidenceBoard({state,world:document.querySelector('#world'),toolbar:document.querySelector('#tools'),geometry:()=>({width:1000,height:700,zoom:.5}),mutate:async(name,args)=>{calls.push({name,args});return {};},rpc:async(name,args)=>{calls.push({name,args});return {image_revision:1,image:'data:image/png;base64,eA=='};},refresh:async()=>{}});
  const objects=[{id:'one',created_by:'alice',title:'<script>Clue</script>',kind:'image',body:'First clue',has_image:1,image_revision:1,x:.1,y:.1,w:.2,h:.3,revision:1,z:0},{id:'two',created_by:'bob',title:'Note',kind:'note',body:'Second clue',has_image:0,x:.5,y:.1,w:.2,h:.3,revision:1,z:0}],links=[{id:'thread',from_id:'one',to_id:'two'}];
@@ -15,7 +16,7 @@ function board(){
  return {api,window,document,calls,state,objects,links,fire};
 }
 test('evidence dragging and resizing use map coordinates and keep threads attached, while authorship protects edit controls',async()=>{
- const s=board();await flush();const cards=s.document.querySelectorAll('.evidence-card'),one=cards[0];assert.equal(one.querySelector('script'),null);assert.match(one.querySelector('img').src,/data:image/);assert.equal(cards[1].querySelector('button'),null);
+ const s=board();await flush();const cards=s.document.querySelectorAll('.evidence-card'),one=cards[0];assert.equal(one.querySelector('script'),null);assert.match(one.querySelector('img').src,/data:image/);assert.equal(cards[1].querySelector('[aria-label="Редагувати"]'),null);
  const line=s.document.querySelector('line');assert.equal(Number(line.getAttribute('x1')),.2);
  s.fire(one.querySelector('header'),'pointerdown',{button:0,clientX:100,clientY:100,pointerId:1});assert.equal(s.api.isDragging(),true);
  s.fire(one,'pointermove',{clientX:150,clientY:135});assert.equal(one.style.left,'20%');assert.ok(Math.abs(Number(s.document.querySelector('line').getAttribute('x1'))-.3)<1e-9);
@@ -35,4 +36,13 @@ test('prepared sheet cards initially expose only scenario and hero names; access
  const context=vm.createContext({supabase,state:{role:'keeper',userId:'keeper',gameId:'room',games:[{id:'room',title:'Scenario'}]},uiText:x=>x,esc:x=>x,$$:selector=>[...document.querySelectorAll(selector)],toast(){},refreshSheetAvatars(){},openInterfaceModal(title,html){document.querySelector('#modalBody').innerHTML=html;}});
  vm.runInContext(source.slice(start,end)+'\neditMemberSheets();',context);await flush();const card=document.querySelector('details');assert.equal(card.hasAttribute('open'),false);assert.match(card.querySelector('summary').textContent,/Scenario.*Hero.*Alice/);assert.ok(!document.body.textContent.includes('Власні листи'));
  const toggle=card.querySelector('[data-prepared-visible]');toggle.checked=true;toggle.dispatchEvent(new window.Event('change'));await flush();assert.equal(calls[0].name,'set_prepared_sheet_visibility');assert.equal(calls[0].args.visible,true);assert.equal(calls[0].args.target_sheet,'sheet');card.setAttribute('open','');await vm.runInContext('editMemberSheets()',context);assert.equal(document.querySelector('details').hasAttribute('open'),true);
+});
+
+test('dragging the note body moves the entire card and a simple click does not write or open an editor',async()=>{
+ const s=board(),card=s.document.querySelector('.evidence-card'),body=card.querySelector('.evidence-note');s.fire(body,'pointerdown',{button:0,clientX:100,clientY:100});s.fire(card,'pointerup',{clientX:100,clientY:100});await flush();assert.equal(s.calls.filter(c=>c.name==='move_evidence_object').length,0);assert.equal(s.document.querySelector('dialog'),null);
+ s.fire(body,'pointerdown',{button:0,clientX:100,clientY:100});s.fire(card,'pointermove',{clientX:160,clientY:120});s.fire(card,'pointerup',{clientX:160,clientY:120});await flush();assert.equal(s.calls.filter(c=>c.name==='move_evidence_object').length,1);s.fire(body,'dblclick');await flush();assert.ok(s.document.querySelector('.evidence-editor'));s.api.dispose();
+});
+test('paperclip selection uses the clicked point, hides attached child cards and opens a removable attachment preview',async()=>{
+ const s=board(),cards=s.document.querySelectorAll('.evidence-card');cards[1].querySelector('[aria-label="Прикріпити до іншої картки"]').click();cards[0].getBoundingClientRect=()=>({left:100,top:100,width:200,height:100});s.fire(cards[0], 'pointerdown',{button:0,clientX:250,clientY:125});await flush();const attached=s.calls.find(c=>c.name==='attach_evidence_object');assert.equal(attached.args.id,'two');assert.equal(attached.args.parent_id,'one');assert.equal(attached.args.x,.75);assert.equal(attached.args.y,.25);
+ s.api.render({objects:s.objects,links:s.links,attachments:[{child_id:'two',parent_id:'one',x:.75,y:.25}]},'scene',false);assert.equal(s.document.querySelectorAll('.evidence-card').length,1);const clip=s.document.querySelector('.evidence-clip');assert.equal(clip.style.left,'75%');clip.click();await flush();assert.match(s.document.querySelector('.evidence-attachment-preview').textContent,/Second clue/);[...s.document.querySelectorAll('.evidence-attachment-preview button')].find(button=>button.textContent==='Відкріпити').click();await flush();assert.equal(s.calls.at(-1).name,'detach_evidence_object');s.api.dispose();
 });

@@ -290,10 +290,10 @@ body:has(#roomView.active){overflow:hidden}
 @media(max-width:599px){.material-thumb{grid-row:auto}.material-buttons{grid-column:1/-1}.material-row .btn{min-height:38px}}
 </style>
 <link rel="stylesheet" href="/portal-rules.css?v=51">
-<link rel="stylesheet" href="/tabletop.css?v=132">
+<link rel="stylesheet" href="/tabletop.css?v=133">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=132"></script>
+<script src="/locale.js?v=133"></script>
 <script src="/sheet-print-labels.js?v=122"></script>
 <script src="/localized-sheet.js?v=122"></script>
 <style>
@@ -399,8 +399,8 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 <script src="/portal-rules.js?v=129"></script>
 <script src="/portal-localization.js?v=115"></script>
 <script src="/check-random.js?v=126"></script>
-<script src="/evidence-board.js?v=132"></script>
-<script src="/tabletop.js?v=132"></script>
+<script src="/evidence-board.js?v=133"></script>
+<script src="/tabletop.js?v=133"></script>
 <script src="/room-feedback.js?v=126"></script>
 <script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=124"></script>
 
@@ -781,7 +781,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     $$('[data-chat-toggle]').forEach(button=>paintChatToggle(button,localStorage.getItem('cth-chat-collapsed:'+button.dataset.chatToggle)==='true'));
     paintAuthNavigation();
     for(const node of $$('.roll-message-text')){
-      node.textContent=locale.formatRoll(rollMessages.get(node),interfaceLanguage);
+      node.textContent=locale.formatRoll(rollMessages.get(node),interfaceLanguage,{compact:true});
     }
     renderRollHistory();
     $('#audioToggle').textContent=(state.audioPlaying?'⏸ ':'▶ ')+uiText(state.audioPlaying?'Пауза':'Відтворити');
@@ -3123,7 +3123,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   function rememberPrivateRoll(row){
     const existing=row.id&&state.rolls.find(r=>r.id===row.id);if(existing)Object.assign(existing,row);else state.rolls.push(row);renderRollHistory();
   }
-  function renderRollHistory(){const log=$('#keeperRollLog');if(!log)return;log.innerHTML=state.rolls.length?state.rolls.map(r=>`<div class="message" data-roll-id="${esc(r.id||'')}" data-roll-kind="${r.roll?.check?'check':'dice'}"><strong>${esc(r.from)} · ${esc(uiText(r.visibility))}</strong>${chatTime(r.created_at)}<br>${esc(r.roll?locale.formatRoll(r.roll,interfaceLanguage):r.text)}</div>`).join(''):'';log.scrollTop=log.scrollHeight}
+  function renderRollHistory(){const log=$('#keeperRollLog');if(!log)return;log.innerHTML=state.rolls.length?state.rolls.map(r=>`<div class="message" data-roll-id="${esc(r.id||'')}" data-roll-kind="${r.roll?.check?'check':'dice'}"><strong>${esc(r.from)} · ${esc(uiText(r.visibility))}</strong>${chatTime(r.created_at)}<br><span class="roll-message-text">${esc(r.roll?locale.formatRoll(r.roll,interfaceLanguage,{compact:true}):r.text)}</span></div>`).join(''):'';log.scrollTop=log.scrollHeight}
   function mapZoomKey(){return `cth-map-zoom:${state.userId||'guest'}:${state.gameId||'local'}:${state.activeScene}`}
   function getMapZoom(){const value=Number(localStorage.getItem(mapZoomKey())||1);return Math.max(.7,Math.min(2.2,Number.isFinite(value)?value:1))}
   function setMapZoom(value){const zoom=Math.max(.7,Math.min(2.2,value));safeStore(mapZoomKey(),String(zoom));state.mapZoom=zoom}
@@ -3348,7 +3348,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   async function rollScene(){if(sceneRollPending)return;sceneRollPending=true;const button=document.querySelector('[data-action=scene-roll]');if(button)button.disabled=true;try{const count=Math.max(1,Math.min(20,Number($('#diceCount').value)||1));const selectedSides=Number($('#diceSides').value);const sides=[4,6,8,10,12,20,100].includes(selectedSides)?selectedSides:100;const values=Array.from({length:count},()=>rollDie(sides));await performRoll({count,sides,values,total:values.reduce((a,b)=>a+b,0)});}finally{sceneRollPending=false;if(button)button.disabled=false;}}
   function rpcMissing(error){return error.code==='PGRST202'||error.code==='42883'}
   async function performRoll(roll,showSheetError=false){
-    const out=$('#sceneDiceResult');out.classList.remove('rolling');void out.offsetWidth;out.classList.add('rolling');out.innerHTML=`<strong>${esc(roll.total)}</strong><small>${esc(locale.formatRoll(roll,interfaceLanguage))}</small>`;
+    const out=$('#sceneDiceResult');out.classList.remove('rolling');void out.offsetWidth;out.classList.add('rolling');out.innerHTML=`<strong>${esc(roll.total)}</strong><small>${esc(locale.formatRoll(roll,interfaceLanguage,{compact:true}))}</small>`;
     const mode=roll.visibility==='all'?'all':$('#rollMode').value;
     const created_at=new Date().toISOString(),event_id=crypto.randomUUID();
     if(state.cloud&&state.gameId&&state.userId){
@@ -3397,7 +3397,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const prior=$(kind==='private'?'#privateLog':'#publicLog'),follow=prior.scrollHeight-prior.clientHeight-prior.scrollTop<40;appendMsg(kind,'',author,createdAt);
     const node=document.createElement('span');
     node.className='roll-message-text';
-    node.textContent=locale.formatRoll(roll,interfaceLanguage);
+    node.textContent=locale.formatRoll(roll,interfaceLanguage,{compact:true});
     rollMessages.set(node,roll);
     const log=$(kind==='private'?'#privateLog':'#publicLog');
     log.lastElementChild.dataset.rollKind=roll.check?'check':'dice';log.lastElementChild.append(node);

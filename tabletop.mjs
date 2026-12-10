@@ -15,8 +15,8 @@ const table=async(db,game)=>(await db.prepare('SELECT * FROM tabletop_rooms WHER
 const bump=(db,game,active,changedOnly=false)=>db.prepare("INSERT INTO tabletop_rooms(game_id,active_scene) "+(changedOnly?'SELECT ?,? WHERE changes()>0':'VALUES(?,?)')+" ON CONFLICT(game_id) DO UPDATE SET active_scene=excluded.active_scene,revision=tabletop_rooms.revision+1").bind(game,active);
 const rowData=async(db,type,game)=>{const row=await db.prepare('SELECT data FROM migration_records WHERE table_name=? AND game_id=? ORDER BY seq LIMIT 1').bind(type,game).first();return row?JSON.parse(row.data):null;};
 async function scene(db,game,id){
- if(id==='room-map'){const map=await rowData(db,'room_map',game);return {id,title:map?.title||'Карта кімнати',image:map?.image||'',revision:map?.updated_at||'initial'};}
- return db.prepare('SELECT id,title,image,revision FROM tabletop_scenes WHERE game_id=? AND id=?').bind(game,id).first();
+ if(id==='room-map')return {id,title:'Ігровий стіл',image:'',revision:'workspace'};
+ return db.prepare("SELECT id,title,'' AS image,revision FROM tabletop_scenes WHERE game_id=? AND id=?").bind(game,id).first();
 }
 async function participants(db,game){
  const members=(await db.prepare('SELECT user_id,display_name,role FROM game_members WHERE game_id=? ORDER BY joined_at,user_id').bind(game).all()).results;
@@ -31,16 +31,16 @@ async function participants(db,game){
 export async function tabletopRpc(ctx,name,args){
  const game=args.target_game,member=ctx.members.find(m=>m.game_id===game);if(!member)fail('Кімната недоступна.',403);
  const db=ctx.db,keeper=member.role==='keeper';await ensure(db);await ensureEvidence(db);const room=await table(db,game);
- if(['add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return evidenceRpc(ctx,name,args,room,keeper);
+ if(['attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return evidenceRpc(ctx,name,args,room,keeper);
  if(name==='set_tabletop_canvas'){
   if(!keeper)fail('Сценами керує ведучий.',403);if(!await scene(db,game,args.scene_id))fail('Сцену не знайдено.',404);if(!Number.isInteger(args.scale)||args.scale<1||args.scale>10)fail('Розмір полотна: від 1 до 10.');
   await db.prepare('INSERT INTO tabletop_canvas(game_id,scene_id,scale) VALUES(?,?,?) ON CONFLICT(game_id,scene_id) DO UPDATE SET scale=excluded.scale').bind(game,args.scene_id,args.scale).run();return {ok:true};
  }
  if(name==='get_tabletop_state'){
   const active=await scene(db,game,room.active_scene)||await scene(db,game,'room-map');
-  active.canvas_scale=(await db.prepare('SELECT scale FROM tabletop_canvas WHERE game_id=? AND scene_id=?').bind(game,active.id).first())?.scale||3;
+  active.image='';active.canvas_scale=(await db.prepare('SELECT scale FROM tabletop_canvas WHERE game_id=? AND scene_id=?').bind(game,active.id).first())?.scale||3;
   const same=args.known_scene===active.id&&String(args.known_revision)===String(active.revision);if(same)delete active.image;
-  const scenes=keeper?[{id:'room-map',title:'Карта кімнати',revision:null},...(await db.prepare('SELECT id,title,revision FROM tabletop_scenes WHERE game_id=? ORDER BY created_at,id').bind(game).all()).results]:[{id:active.id,title:active.title,revision:active.revision}];
+  const scenes=keeper?[{id:'room-map',title:'Ігровий стіл',revision:null},...(await db.prepare('SELECT id,title,revision FROM tabletop_scenes WHERE game_id=? ORDER BY created_at,id').bind(game).all()).results]:[{id:active.id,title:active.title,revision:active.revision}];
   const tokens=(await db.prepare('SELECT t.user_id,t.x,t.y,t.revision FROM tabletop_tokens t JOIN game_members m ON m.game_id=t.game_id AND m.user_id=t.user_id WHERE t.game_id=? AND t.scene_id=? ORDER BY t.user_id').bind(game,active.id).all()).results;
   return {scene:active,scenes,tokens,evidence:await evidenceSnapshot(ctx,game,active.id,keeper),participants:await participants(db,game),canEdit:keeper,revision:room.revision};
  }

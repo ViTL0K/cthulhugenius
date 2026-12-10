@@ -105,11 +105,12 @@ window.cthLocale = (() => {
     return termId?{termId}:{literal:name};
   }
   const outcome = (id,lang) => Object.hasOwn(outcomes,id)?outcomes[id][position(lang)]:'';
-  function formatRoll(roll,lang) {
+  function formatRoll(roll,lang,options={}) {
     if(roll?.check){
       const { termId, literal, target, outcomeId }=roll.check;
       const name=term(termId,lang) ?? literal ?? text('roll',lang);
       const versus=['проти','против','vs.'][position(lang)];
+      if(options.compact)return `${name}: ${roll.total} ${versus} ${target}% (${target}/${Math.floor(target/2)}/${Math.floor(target/5)})\n${position(lang)===0&&outcomeId==='hard'?'Високий успіх':outcome(outcomeId,lang)}`;
       return `${name}: ${roll.total} ${versus} ${target}% (${text('regular',lang)} ${target}, ${text('hard',lang)} ${Math.floor(target/2)}, ${text('extreme',lang)} ${Math.floor(target/5)}) — ${outcome(outcomeId,lang)}`;
     }
     if(roll?.text)return roll.text;
@@ -1573,6 +1574,7 @@ window.cthLocale = (() => {
   Object.assign(registeredUI,{'Додати трек':['Добавить трек','Add track'],'Плейлист':['Плейлист','Playlist'],'Назва пісні':['Название песни','Song title'],'Увімкнути':['Включить','Play']});
   Object.assign(registeredUI,{'Керування сценою':['Управление сценой','Scene controls'],'Немає активного треку':['Нет активного трека','No active track']});
   Object.assign(registeredUI,{"Звичайні кидки": ["Обычные броски", "Dice rolls"], "Перевірки навичок і характеристик": ["Проверки навыков и характеристик", "Skill and characteristic checks"], "Розмір полотна (1–10 розмірів мапи)": ["Размер полотна (1–10 размеров карты)", "Canvas size (1–10 map sizes)"], "Розмір полотна: від 1 до 10.": ["Размер полотна: от 1 до 10.", "Canvas size must be from 1 to 10."], "На ігровий стіл": ["На игровой стол", "Pin to table"], "До ігрового столу": ["К игровому столу", "Back to table"], "Відкрити матеріал": ["Открыть материал", "Open handout"], "Матеріал недоступний.": ["Материал недоступен.", "Handout unavailable."], "З’єднати дві картки або нотатки ниткою доказів": ["Соединить две карточки или заметки нитью улик", "Connect two cards or notes with an evidence thread"], "Крок 1: клікніть на першу картку або нотатку на дошці.": ["Шаг 1: нажмите на первую карточку или заметку на доске.", "Step 1: click the first card or note on the board."], "Крок 2: тепер клікніть на другу картку або нотатку, щоб з’єднати їх лінією.": ["Шаг 2: нажмите на вторую карточку или заметку, чтобы соединить их линией.", "Step 2: click a second card or note to connect them with a line."]});
+  Object.assign(registeredUI,{'Робоче полотно':['Рабочее полотно','Workspace canvas'],'Робочий стіл сцени':['Рабочий стол сцены','Scene workspace'],'Розмір робочого полотна (1–10)':['Размер рабочего полотна (1–10)','Workspace size (1–10)'],'Прикріпити до іншої картки':['Прикрепить к другой карточке','Attach to another card'],'Клікніть у місці прикріплення на іншій картці.':['Нажмите в месте крепления на другой карточке.','Click the attachment point on another card.'],'Прикріплено':['Прикреплено','Attached'],'Відкріпити':['Открепить','Detach'],'Обери іншу картку для прикріплення.':['Выберите другую карточку для крепления.','Choose a different card to attach to.'],'Перевір місце прикріплення.':['Проверьте место крепления.','Check the attachment point.'],'Вкладені прикріплення недоступні.':['Вложенные крепления недоступны.','Nested attachments are unavailable.']});
   function registerUI(labels){registeredUI={...registeredUI,...labels};reverse=null;}
   function source(key){
     if(typeof key!=='string')return key;
