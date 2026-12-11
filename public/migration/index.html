@@ -2,6 +2,7 @@
 <html lang="uk">
 <head>
   <meta charset="utf-8">
+  <script src="/portal-theme.js?v=135"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111714">
   <title>Бюро досліджень — ігровий портал</title>
@@ -291,10 +292,10 @@ body:has(#roomView.active){overflow:hidden}
 </style>
 <link rel="stylesheet" href="/portal-rules.css?v=51">
 <link rel="stylesheet" href="/tabletop.css?v=134">
-<link rel="stylesheet" href="/bureau-dashboard.css?v=134">
+<link rel="stylesheet" href="/bureau-dashboard.css?v=135">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=134"></script>
+<script src="/locale.js?v=135"></script>
 <script src="/sheet-print-labels.js?v=122"></script>
 <script src="/localized-sheet.js?v=122"></script>
 <style>
@@ -307,14 +308,15 @@ body:has(#roomView.active){overflow:hidden}
 </style>
 <link rel="stylesheet" href="/migration-restored.css?v=95">
 <link rel="icon" href="/favicon.ico?v=97" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=97"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=97">
-<link rel="stylesheet" href="/portal-fonts.css?v=102"><link rel="stylesheet" href="/material-library.css?v=126"><script defer src="/portal-fonts.js?v=102"></script>
-<link rel="stylesheet" href="/portal-appearance.css?v=114"><script defer src="/portal-appearance.js?v=102"></script>
+<link rel="stylesheet" href="/portal-fonts.css?v=135"><link rel="stylesheet" href="/material-library.css?v=126"><script defer src="/portal-fonts.js?v=135"></script>
+<link rel="stylesheet" href="/portal-appearance.css?v=135"><script defer src="/portal-appearance.js?v=135"></script>
 
 <link rel="stylesheet" href="/portal-room.css?v=115">
 <style>body[data-admin-embedded] main.app,body[data-admin-embedded] #siteUpdateNotice,body[data-admin-embedded] [data-action="site-management"]{display:none!important}body[data-admin-embedded]{min-height:100dvh}body[data-admin-embedded] dialog:not(.library-editor):not(.library-access-popup){width:calc(100vw - 12px);max-width:none;max-height:calc(100dvh - 12px);margin:auto}body[data-admin-embedded] dialog.library-browser{height:calc(100dvh - 12px)}body[data-admin-embedded]:has(dialog[open]) #embedded-editor-status{display:none}#embedded-editor-status{padding:24px;color:var(--muted)}</style>
 <link rel="stylesheet" href="/investigator-sheet.css?v=126">
 </head>
 <body>
+<script>window.portalTheme.apply();</script>
 <main class="app">
   <section id="entryView" class="view active">
     <div class="entry">
@@ -329,7 +331,7 @@ body:has(#roomView.active){overflow:hidden}
         <div class="field"><label for="playerEmail"><span data-ui-text="Електронна пошта">Електронна пошта</span></label><input id="playerEmail" name="email" type="email" placeholder="name@example.com" autocomplete="email" required></div>
         <div class="field"><label for="playerPassword"><span data-ui-text="Пароль">Пароль</span></label><input id="playerPassword" name="password" type="password" placeholder="Щонайменше 8 символів" data-ui-placeholder="Щонайменше 8 символів" autocomplete="current-password" required></div>
         <label class="remember-auth"><input id="rememberEmail" type="checkbox"> <span data-ui-text="Запам’ятати пошту на цьому пристрої">Запам’ятати пошту на цьому пристрої</span></label>
-        <div class="theme-select-card"><label for="entryThemeSelect"><span data-ui-text="Стиль сайту">Стиль сайту</span></label><select id="entryThemeSelect"><option value="stone" data-ui-text="Камінь">Камінь</option><option value="02_aged_paper" data-ui-text="Старий папір">Старий папір</option><option value="04_old_plaster" data-ui-text="Стара штукатурка">Стара штукатурка</option><option value="05_brick_wall" data-ui-text="Цегла">Цегла</option><option value="09_walnut_table" data-ui-text="Горіхова дошка">Горіхова дошка</option><option value="10_oak_table" data-ui-text="Дубова дошка">Дубова дошка</option><option value="mythos-tentacles" data-ui-text="Щупальця з безодні">Щупальця з безодні</option><option value="mythos-runes" data-ui-text="Древні руни та печатки">Древні руни та печатки</option><option value="mythos-fog" data-ui-text="Аркхемський туман">Аркхемський туман</option><option value="mythos-depths" data-ui-text="Морська безодня Р’льєха">Морська безодня Р’льєха</option></select></div>
+        <div class="theme-select-card"><label for="entryThemeSelect"><span data-ui-text="Стиль сайту">Стиль сайту</span></label><select id="entryThemeSelect"><option value="grid" data-ui-text="Креслярська сітка / Точки">Креслярська сітка / Точки</option><option value="mythos-runes" data-ui-text="Древні руни та печатки">Древні руни та печатки</option><option value="mythos-tentacles" data-ui-text="Щупальця з безодні">Щупальця з безодні</option><option value="mythos-depths" data-ui-text="Морська безодня Р’льєха">Морська безодня Р’льєха</option><option value="none" data-ui-text="Без візерунка">Без візерунка</option></select></div>
         <button class="btn primary" id="signInButton" type="submit">Увійти до порталу <span aria-hidden="true">→</span></button>
         <button class="btn" id="signUpButton" type="button" data-action="sign-up">Створити акаунт</button>
         <p id="entryError" class="small" hidden style="color:var(--red);margin:8px 0"></p>
@@ -345,7 +347,14 @@ body:has(#roomView.active){overflow:hidden}
         <div hidden><div id="portalQuotes" hidden><p id="portalQuoteText"></p><div id="portalQuoteControls"><button data-action="previous-quote">←</button><button data-action="next-quote">→</button></div></div></div>
         <section class="room-center-card bureau-command" aria-label="Поточна сесія"><div class="bureau-session"><span id="portalRoomLabel" class="bureau-eyebrow" data-ui-text="ПОТОЧНА СЕСІЯ • КОД КІМНАТИ">ПОТОЧНА СЕСІЯ • КОД КІМНАТИ</span><div class="bureau-session-line"><strong id="portalRoomCode">—</strong><button class="bureau-copy" data-action="copy-room-code" title="Скопіювати код кімнати" data-ui-title="Скопіювати код кімнати" aria-label="Скопіювати код кімнати" data-ui-aria-label="Скопіювати код кімнати">⧉</button><span id="portalScenario" class="bureau-badge"></span></div></div><button class="btn primary" id="portalOpenRoom" data-action="room" hidden><span data-ui-text="Відкрити ігрову кімнату →">Відкрити ігрову кімнату →</span></button><div id="portalJoinPanel" class="portal-join-panel" hidden><label for="portalJoinCode" data-ui-text="Код кімнати">Код кімнати</label><input id="portalJoinCode" maxlength="20" placeholder="Наприклад, CTH-A8DA" data-ui-placeholder="Наприклад, CTH-A8DA" autocomplete="off"><button class="btn" data-action="join-portal-room" data-ui-text="Приєднатися до гри">Приєднатися до гри</button></div></section>
         <div class="portal-grid bureau-grid">
-          <button class="portal-card bureau-table" data-action="tabletop"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18M8 4v15m8-15v15M3 14h18M6 19v3m12-3v3"/></svg></span><h2 data-ui-text="Ігровий стіл">Ігровий стіл</h2><p data-ui-text="Робоче полотно, персонажі, кубики та чати поточної пригоди">Робоче полотно, персонажі, кубики та чати поточної пригоди</p><div class="bureau-preview" aria-hidden="true"><div class="preview-rail"><i></i><i></i><i></i><i></i></div><div class="preview-plan"><svg viewBox="0 0 400 260" fill="none" stroke="currentColor" stroke-width="2"><path d="M58 40h284v182H58zM58 112h284M164 40v72m92-72v72M202 112v110M58 168h144m62-56v110M82 40v-9h44v9m154 0v-9h34v9M58 189h-9v22h9M218 222v9h25v-9"/><path d="M171 112v20m15-20v20m16-20v20M264 151h78M282 151v20m8-20v20m8-20v20"/></svg><span class="preview-note"></span></div><div class="preview-log"><i></i><i></i><i></i><i></i></div><div class="preview-bottom"><i></i><span></span><span></span><span></span></div></div><span class="bureau-card-action" data-ui-text="Увійти до гри →">Увійти до гри →</span></button>
+          <button class="portal-card bureau-table" data-action="tabletop"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18M8 4v15m8-15v15M3 14h18M6 19v3m12-3v3"/></svg></span><h2 data-ui-text="Ігровий стіл">Ігровий стіл</h2><p data-ui-text="Робоче полотно, персонажі, кубики та чати поточної пригоди">Робоче полотно, персонажі, кубики та чати поточної пригоди</p><div class="bureau-preview" aria-hidden="true"><div class="preview-rail"><i></i><i></i><i></i><i></i></div><div class="preview-plan"><svg viewBox="0 0 400 280" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+<g opacity=".13" stroke-width=".5"><path d="M20 20H380M20 40H380M20 60H380M20 80H380M20 100H380M20 120H380M20 140H380M20 160H380M20 180H380M20 200H380M20 220H380M20 240H380M20 260H380M20 20V260M40 20V260M60 20V260M80 20V260M100 20V260M120 20V260M140 20V260M160 20V260M180 20V260M200 20V260M220 20V260M240 20V260M260 20V260M280 20V260M300 20V260M320 20V260M340 20V260M360 20V260M380 20V260"/></g>
+<g stroke-width="2"><path d="M48 36H350V242H228m-32 0H48V36M54 42H344V236H228m-32 0H54V42M48 114H126m30 0h112m28 0h54M54 120H126m30 0h112m28 0h48M168 42v72m6-72v72M246 42v72m6-72v72M198 120v54m0 30v32m6-116v54m0 30v32M54 180h72m30 0h42M54 186h72m30 0h42M276 120v116m6-116v116M282 164h62m-62 6h62"/></g>
+<g stroke-width="1" opacity=".8"><path d="M126 114V84a30 30 0 0 1 30 30M268 114V86a28 28 0 0 1 28 28M126 180v-30a30 30 0 0 1 30 30M198 174h30a30 30 0 0 1-30 30M196 242v-32a32 32 0 0 1 32 32"/>
+<path d="M82 36v6m0-3h46m0-3v6M284 36v6m0-3h38m0-3v6M48 60h6m-3 0v28m-3 0h6M344 202h6m-3 0v24m-3 0h6M287 184h45m-45 7h45m-45 7h45m-45 7h45m-45 7h45m-45 7h45"/>
+<rect x="74" y="60" width="52" height="32" rx="2"/><rect x="184" y="58" width="44" height="27" rx="2"/><circle cx="102" cy="146" r="14"/><path d="M91 146h22m-11-11v22M70 207h92M320 66v26m-13-13h26"/>
+<path d="M34 36V242m-4-206h8m-8 206h8M48 254H350m-302-4v8m302-8v8" opacity=".5"/></g>
+<g fill="currentColor" stroke="none" opacity=".5"><circle cx="232" cy="146" r="3"/><circle cx="255" cy="212" r="3"/></g></svg><span class="preview-note"></span></div><div class="preview-log"><i></i><i></i><i></i><i></i></div><div class="preview-bottom"><i></i><span class="preview-die"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M12 2L22 8v9l-10 5L2 17V8zM12 2L6 16h12zM2 8l10 14L22 8M2 17l16-1L12 2M22 17L6 16"/></svg></span><span class="preview-die"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M12 2L22 8v9l-10 5L2 17V8zM12 2L6 16h12zM2 8l10 14L22 8M2 17l16-1L12 2M22 17L6 16"/></svg></span><span class="preview-die"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M12 2L22 8v9l-10 5L2 17V8zM12 2L6 16h12zM2 8l10 14L22 8M2 17l16-1L12 2M22 17L6 16"/></svg></span></div></div><span class="bureau-card-action" data-ui-text="Увійти до гри →">Увійти до гри →</span></button>
           <button class="portal-card bureau-games" data-action="games"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 8h18"/></svg></span><h2 data-ui-text="Мої пригоди">Мої пригоди</h2><p data-ui-text="Переглянути всі створені кімнати й відкрити потрібну.">Переглянути всі створені кімнати й відкрити потрібну.</p><span class="bureau-badge" id="portalAdventureCount">0</span></button>
           <button class="portal-card bureau-rules" data-action="rules"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5v16M12 5C9 2 5 2 2 4v15c3-2 7-2 10 2 3-4 7-4 10-2V4c-3-2-7-2-10 1z"/></svg></span><h2 data-ui-text="Правила гри">Правила гри</h2><p data-ui-text="Довідник правил і пам’ятка для гравців">Довідник правил і пам’ятка для гравців</p><span class="bureau-badge" data-ui-text="Система Call of Cthulhu">Система Call of Cthulhu</span></button>
           <button class="portal-card bureau-create keeper-only" data-action="new-game"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg></span><h2 data-ui-text="Створити нову гру">Створити нову гру</h2><p data-ui-text="Додати пригоду й окрему ігрову кімнату.">Додати пригоду й окрему ігрову кімнату.</p><span class="bureau-card-action" data-ui-text="Створити сесію">Створити сесію</span></button>
@@ -798,27 +807,11 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   function show(view,tableMode=null){if(view!=='room')window.closeMaterialImage?.();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+view+'View').classList.add('active');window.scrollTo(0,0);if(view==='room'){tabletop.setEnabled(tableMode===null?(tabletop.isEnabled()||localStorage.getItem('cth-tabletop:'+state.userId)==='true'):tableMode);void roomSchedule.refresh(true);if(state.userId&&state.gameId)sessionStorage.setItem(activeRoomKey(),state.gameId);restoreChatDrafts();scrollChats();resumeRoom()}if(state.roomSub)void updatePresence(true)}
   function toast(msg){const t=$('#toast');t.textContent=uiText(msg);t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
   function applyTheme(value){
-    const selector=$('#entryThemeSelect');
-    const theme=[...selector.options].some(option=>option.value===value)?value:'stone';
-    document.body.dataset.theme=theme;
-    selector.value=theme;
-    state.theme=theme;
-    safeStore('cth-theme',theme);
+    const next={...window.portalTheme.current,pattern:window.portalTheme.patterns.some(([id])=>id===value)?value:'none'};
+    window.portalTheme.apply(next,true);state.theme=next.pattern;$('#entryThemeSelect').value=next.pattern;
   }
-  const portalPalettes={
-    sand:'Пісочна',night:'Темна',sky:'Блакитна',blue:'Синя',
-    crimson:'Багряна печатка',walnut:'Горіховий архів',cobalt:'Кобальтова безодня',
-    rose:'Трояндовий серпанок',forest:'Лісовий мох',amber:'Бурштиновий ліхтар',
-    cosmic:'Космічна туманність'
-  };
-  function applyPalette(value){
-    const palette=Object.hasOwn(portalPalettes,value)?value:'night';
-    document.body.dataset.palette=palette;
-    state.palette=palette;
-    safeStore('cth-palette',palette);
-  }
-  applyPalette(state.palette);
-  applyTheme(state.theme);
+  state.palette=window.portalTheme.current.preset;state.theme=window.portalTheme.current.pattern;
+  $('#entryThemeSelect').value=state.theme;
   $('#entryThemeSelect').addEventListener('change',e=>applyTheme(e.target.value));
   const savedLoginEmail=localStorage.getItem('cth-remember-email')||'';$('#playerEmail').value=savedLoginEmail;$('#rememberEmail').checked=!!savedLoginEmail;function rememberLoginEmail(email){if($('#rememberEmail').checked)safeStore('cth-remember-email',email);else localStorage.removeItem('cth-remember-email')}
   let quotesData=readJSON('cth-quotes',[{id:'lovecraft-1926',text:'Наймилосердніше в цьому світі — це нездатність людського розуму пов’язати всі його частини.',author:'Г. Ф. Лавкрафт',date:'1926'}]);const quoteList=()=>quotesData;async function loadQuotes(){if(!state.cloud||!state.userId)return;const {data,error}=await supabase.from('homepage_quotes').select('id,quote_text,author,quote_date').order('created_at');if(error)return;if(data){quotesData=data.map(q=>({id:q.id,text:q.quote_text,author:q.author||'',date:q.quote_date||''}));safeStore('cth-quotes',JSON.stringify(quotesData));quoteIndex=0;paintQuote()}}async function persistQuotes(){if(!state.cloud||!state.userId){safeStore('cth-quotes',JSON.stringify(quotesData));return}const records=quotesData.map(q=>({...q,id:/^[0-9a-f-]{36}$/i.test(q.id||'')?q.id:crypto.randomUUID()}));const {data:existing}=await supabase.from('homepage_quotes').select('id');const keep=new Set(records.map(q=>q.id));for(const row of existing||[])if(!keep.has(row.id)){const {error}=await supabase.from('homepage_quotes').delete().eq('id',row.id);if(error){toast('Не вдалося видалити цитату: '+error.message);return}}const {error}=records.length?await supabase.from('homepage_quotes').upsert(records.map(q=>({id:q.id,quote_text:q.text,author:q.author||null,quote_date:q.date||null,created_by:state.userId})),{onConflict:'id'}):{error:null};if(error){toast('Цитати збережені локально. Для синхронізації застосуй міграцію бази.');return}const {data}=await supabase.from('homepage_quotes').select('id,quote_text,author,quote_date').order('created_at');quotesData=(data||[]).map(q=>({id:q.id,text:q.quote_text,author:q.author||'',date:q.quote_date||''}));safeStore('cth-quotes',JSON.stringify(quotesData))}let quoteIndex=0;
@@ -1773,44 +1766,13 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       $('#interfaceLanguage').focus();
     });
   }
-  function appearanceChoices(group,options,title){
-    const rows=options.map(([value,label])=>`
-      <label class="appearance-choice">
-        <input type="radio" name="${group}" value="${esc(value)}" ${state[group]===value?'checked':''}>
-        <span class="appearance-option">
-          <span class="appearance-swatch" aria-hidden="true" ${group==='theme'? `data-theme="${esc(value)}"`:`data-theme="default" data-palette="${esc(value)}"`}></span>
-          <span>${esc(uiText(label))}</span>
-        </span>
-      </label>`).join('');
-    return `<fieldset class="appearance-options"><legend>${uiText(title)}</legend><div class="appearance-list">${rows}</div></fieldset>`;
-  }
   function appearance(){
-    const textures=[...$('#entryThemeSelect').options].map(option=>[option.value,option.dataset.uiText]);
-    openInterfaceModal(uiText("Вигляд порталу"),`
-      <form class="appearance-grid" id="appearanceSettings">
-        ${appearanceChoices('theme',textures,'Текстури')}
-        <section class="appearance-example" aria-labelledby="appearancePreviewLabel">
-          <h3 id="appearancePreviewLabel">${uiText("Попередній перегляд")}</h3>
-          <div class="appearance-preview" id="appearancePreview" role="img" aria-label="${uiText("Обрані палітра й текстура")}"></div>
-        </section>
-        ${appearanceChoices('palette',Object.entries(portalPalettes),'Палітри')}
-      </form>`,
+    openInterfaceModal(uiText("Вигляд порталу"),'<form class="appearance-grid" id="appearanceSettings"></form>',
       `<button class="btn" data-action="close-modal">${uiText("Скасувати")}</button><button class="btn primary" type="submit" form="appearanceSettings">${uiText("Застосувати")}</button>`);
-    const form=$('#appearanceSettings');
-    const preview=$('#appearancePreview');
-    const previewAppearance=()=>{
-      preview.dataset.theme=form.elements.theme.value;
-      preview.dataset.palette=form.elements.palette.value;
-    };
-    form.addEventListener('change',previewAppearance);
-    form.addEventListener('submit',event=>{
-      event.preventDefault();
-      applyPalette(form.elements.palette.value);
-      applyTheme(form.elements.theme.value);
-      modal.close();
-      toast(uiText("Вигляд збережено."));
+    $('#appearanceSettings').addEventListener('appearance-applied',()=>{
+      state.palette=window.portalTheme.current.preset;state.theme=window.portalTheme.current.pattern;$('#entryThemeSelect').value=state.theme;
+      modal.close();toast(uiText("Вигляд збережено."));
     });
-    previewAppearance();
   }
   // Order follows the three printed columns, including blank specialization rows.
   const sheetSkills=[

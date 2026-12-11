@@ -1600,6 +1600,20 @@ window.cthLocale = (() => {
   }
   function uiSimple(key,index){const canonical=source(key);return portalLabels[canonical]?.[index]??registeredUI[canonical]?.[index-1]??(index===0&&Object.hasOwn(registeredUI,canonical)?canonical:null);}
   portalLabels['Текст на обкладинці']=['Текст на обкладинці','Текст на обложке','Cover text'];
+  portalLabels["Готові теми"]=["Готові теми", "Готовые темы", "Preset themes"];
+  portalLabels["Фоновий візерунок"]=["Фоновий візерунок", "Фоновый узор", "Background pattern"];
+  portalLabels["Креслярська сітка / Точки"]=["Креслярська сітка / Точки", "Чертёжная сетка / Точки", "Drafting grid / Dots"];
+  portalLabels["Без візерунка"]=["Без візерунка", "Без узора", "No pattern"];
+  portalLabels["Аркхемське Золото"]=["Аркхемське Золото", "Аркхемское Золото", "Arkham Gold"];
+  portalLabels["Оксамитовий Неон"]=["Оксамитовий Неон", "Бархатный Неон", "Velvet Neon"];
+  portalLabels["Космічна Туманність"]=["Космічна Туманність", "Космическая Туманность", "Cosmic Nebula"];
+  portalLabels["Кобальтова Безодня"]=["Кобальтова Безодня", "Кобальтовая Бездна", "Cobalt Abyss"];
+  portalLabels["Бірюзова Безодня"]=["Бірюзова Безодня", "Бирюзовая Бездна", "Turquoise Abyss"];
+  portalLabels["Кривавий Ритуал"]=["Кривавий Ритуал", "Кровавый Ритуал", "Blood Ritual"];
+  portalLabels["Опівнічний Помаранч"]=["Опівнічний Помаранч", "Полуночный Апельсин", "Midnight Orange"];
+  portalLabels["Лісовий Мох"]=["Лісовий Мох", "Лесной Мох", "Forest Moss"];
+  portalLabels["Трояндовий Серпанок"]=["Трояндовий Серпанок", "Розовая Дымка", "Rose Haze"];
+  portalLabels["Бурштиновий Ліхтар"]=["Бурштиновий Ліхтар", "Янтарный Фонарь", "Amber Lantern"];
   const portalText = (key,lang) => portalLabels[key]?.[position(lang)];
   return { text, term, registerSkills, identify, outcome, formatRoll, portalText, registerUI, source, ui };
 })();
