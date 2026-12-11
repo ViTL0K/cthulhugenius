@@ -16,7 +16,7 @@ const submit=(ui,f)=>f.dispatchEvent(new ui.window.Event('submit',{cancelable:tr
 test('canonical theme and font restore before body exists; both HTML routes load bootstrap ahead of styles',()=>{
  const storage=new Map([['cth-palette','neon'],['cth-portal-font','bellota']]),ui=screen(storage,'uk',true);
  assert.equal(ui.document.documentElement.style.getPropertyValue('--accent'),'#FF3EA5');assert.equal(ui.document.documentElement.dataset.portalFont,'bellota');
- for(const page of ['migration/index.html','migration/admin/index.html']){const html=read(page);assert.ok(html.indexOf('/portal-theme.js?v=135')<html.indexOf('<style')||!html.includes('<style'));assert.ok(html.indexOf('/portal-theme.js?v=135')<html.indexOf('rel="stylesheet"'));assert.ok(html.includes('window.portalTheme.apply();'));}
+ for(const page of ['migration/index.html','migration/admin/index.html']){const html=read(page);assert.ok(html.indexOf('/portal-theme.js?v=136')<html.indexOf('<style')||!html.includes('<style'));assert.ok(html.indexOf('/portal-theme.js?v=136')<html.indexOf('rel="stylesheet"'));assert.ok(html.includes('window.portalTheme.apply();'));}
 });
 test('ten presets use the same canonical values across reloads and legacy aliases',()=>{
  const ui=screen(),form=ui.form();assert.equal(form.querySelectorAll('.portal-palette-preset').length,10);assert.equal(form.querySelectorAll('.palette-strips>span').length,30);
@@ -44,4 +44,8 @@ test('configurator labels localize while all draft controls retain their stable 
 });
 test('Bureau inherits global colors and typeface; card polish and detailed architectural SVG stay responsive',()=>{
  const css=read('bureau-dashboard.css'),{document}=parseHTML(read('migration/index.html'));assert.doesNotMatch(css,/--(?:bg|panel|gold|ink):|#0f191c|#162328|#eae6df|#c6a87c/i);for(const token of ['--bg-main','--bg-card','--accent','--text-primary','--text-muted','--border-subtle'])assert.ok(css.includes(`var(${token})`));assert.match(css,/max-width:1380px/);assert.match(css,/inset 0 1px 0/);assert.match(css,/600 19px/);assert.match(css,/@media\(max-width:760px\)/);assert.equal(document.querySelectorAll('.preview-die').length,3);assert.ok(document.querySelector('.preview-plan svg').querySelectorAll('path').length>=5);
+});
+
+test('expanded font picker searches and groups 49 Cyrillic families, previews glyphs and persists a remote selection',()=>{
+ const storage=new Map(),ui=screen(storage),form=ui.form();assert.equal(ui.api.fonts.length,49);const search=form.querySelector('.portal-font-chooser input'),group=form.querySelector('[aria-label="Група шрифтів"]');search.value='JetBrains';search.oninput();assert.equal(form.querySelectorAll('.portal-font-option').length,1);assert.match(form.querySelector('.portal-font-option').textContent,/Їжак Ґанок Єдність/);form.querySelector('.portal-font-option').click();assert.equal(form.querySelector('#appearancePreview').dataset.portalFont,'jetbrains-mono');assert.equal(ui.api.current.font,'classic');submit(ui,form);assert.equal(screen(storage).api.current.font,'jetbrains-mono');assert.ok(ui.document.head.querySelector('link[data-font-family="jetbrains-mono"]'));search.value='';group.value='Книжковий';group.onchange();assert.equal(form.querySelectorAll('.portal-font-option').length,13);assert.ok(form.querySelector('.appearance-mini-room'));assert.equal(form.querySelector('.mini-room'),null);
 });

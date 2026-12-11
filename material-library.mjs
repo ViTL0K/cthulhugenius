@@ -32,7 +32,7 @@ export function mayReadMaterial(map,card,userId,isKeeper=false){
   if(!current.parent_id)return true;current=map.get(current.parent_id);if(!current)return false;
  }return false;
 }
-function clean(row,isKeeper){if(!row)return null;const out={...row};if(out.kind==='entry'&&['image','text'].includes(out.material_type))out.kind=out.material_type;delete out.material_type;out.targets=JSON.parse(row.targets||'[]');out.crop={zoom:1,x:.5,y:.5,...JSON.parse(row.crop||'{}')};if(row.file_path)out.file_url='/api/migration/files?path='+encodeURIComponent(row.file_path);if(!isKeeper){delete out.cover_source;delete out.crop;delete out.targets;delete out.created_by;delete out.legacy_key;delete out.file_path;}return out;}
+export function clean(row,isKeeper){if(!row)return null;const out={...row};if(out.kind==='entry'&&['image','text'].includes(out.material_type))out.kind=out.material_type;delete out.material_type;out.targets=JSON.parse(row.targets||'[]');out.crop={zoom:1,x:.5,y:.5,...JSON.parse(row.crop||'{}')};if(row.file_path)out.file_url='/api/migration/files?path='+encodeURIComponent(row.file_path);if(!isKeeper){delete out.cover_source;delete out.crop;delete out.targets;delete out.created_by;delete out.legacy_key;delete out.file_path;}return out;}
 function image(value,max,label){if(value===undefined)return undefined;if(value==='')return '';if(typeof value!=='string'||value.length>max||!/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value))fail('Перевір зображення: '+label+'.');return value;}
 async function validate(db,game,data,current,map){
  const title=typeof data.title==='string'?data.title.trim():'';if(!title||title.length>100)fail('Назва має містити від 1 до 100 символів.');
@@ -61,7 +61,7 @@ async function validate(db,game,data,current,map){
  return {title,kind,parent_id:parent,body,cover_source:source,cover_thumb:thumb,crop:JSON.stringify(coverCrop),image:detailImage,file_path:path,file_type:fileType,audience,targets:JSON.stringify(audience==='selected'?targets:[])};
 }
 const fields=['kind','title','body','cover_source','cover_thumb','crop','image','file_path','file_type','audience','targets'];
-async function getCard(db,game,id){const row=await db.prepare("SELECT c.*,COALESCE(m.category,'') AS category,COALESCE((SELECT kind FROM room_material_types WHERE card_id=c.id),(SELECT 'text' FROM room_material_text_cards WHERE card_id=c.id)) AS material_type FROM room_material_cards c LEFT JOIN room_material_meta m ON m.card_id=c.id WHERE c.game_id=? AND c.id=?").bind(game,id).first();if(row){const rows=(await db.prepare('SELECT data FROM room_material_blocks WHERE card_id=? ORDER BY position').bind(id).all()).results;row.blocks=rows.map(r=>JSON.parse(r.data));}return row;}
+export async function getCard(db,game,id){const row=await db.prepare("SELECT c.*,COALESCE(m.category,'') AS category,COALESCE((SELECT kind FROM room_material_types WHERE card_id=c.id),(SELECT 'text' FROM room_material_text_cards WHERE card_id=c.id)) AS material_type FROM room_material_cards c LEFT JOIN room_material_meta m ON m.card_id=c.id WHERE c.game_id=? AND c.id=?").bind(game,id).first();if(row){const rows=(await db.prepare('SELECT data FROM room_material_blocks WHERE card_id=? ORDER BY position').bind(id).all()).results;row.blocks=rows.map(r=>JSON.parse(r.data));}return row;}
 function contentChanges(db,id,revision,data){
  const statements=[],guard='EXISTS(SELECT 1 FROM room_material_cards WHERE id=? AND revision=?)';
  // Persist the image subtype without rebuilding the existing category/entry table.
@@ -97,6 +97,16 @@ export async function handleMaterialLibrary(request,ctx,url){
   }
  }
  const map=await ancestry(db,game);
+ if(request.method==='GET'&&tail==='catalog'){
+  const all=url.searchParams.get('scope')==='all';if(all&&!keeper)fail('Загальна бібліотека доступна ведучому.',403);
+  const games=all?ctx.members.filter(m=>m.role==='keeper').map(m=>m.game_id):[game],query=(url.searchParams.get('q')||'').toLocaleLowerCase().slice(0,100),cards=[];
+  for(const source of games){const sourceMap=source===game?map:await ancestry(db,source),title=(await db.prepare('SELECT title FROM games WHERE id=?').bind(source).first())?.title||'';
+   const rows=(await db.prepare('SELECT id,title,body,cover_thumb FROM room_material_cards WHERE game_id=? ORDER BY title').bind(source).all()).results;
+   for(const c of rows)if((!query||c.title.toLocaleLowerCase().includes(query))&&mayReadMaterial(sourceMap,sourceMap.get(c.id),ctx.user.id,all||keeper))cards.push({id:c.id,game_id:source,game_title:title,title:c.title,cover_thumb:c.cover_thumb,excerpt:c.body.slice(0,180)});
+  }return json({cards:cards.slice(0,300),hasMore:cards.length>300});
+ }
+ const pinned=/^scene-material\/([a-f0-9-]{36})$/.exec(tail);
+ if(request.method==='GET'&&pinned){const {readEvidenceMaterial}=await import('./evidence-board.mjs');const row=await readEvidenceMaterial(ctx,game,pinned[1],keeper);const card=clean(row,false);if(row.file_path)card.file_url='/api/migration/files?'+new URLSearchParams({path:row.file_path,target_game:game,material_object:pinned[1]});return json({card});}
  if(request.method==='GET'&&!tail){
   const parent=url.searchParams.get('parent')||null;const parentRow=parent?await getCard(db,game,parent):null;
   if(parent&&(!parentRow||parentRow.kind!=='category'||!mayReadMaterial(map,parentRow,ctx.user.id,keeper)))fail('Вкладка недоступна.',404);

@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
   <meta charset="utf-8">
-  <script src="/portal-theme.js?v=135"></script>
+  <script src="/portal-theme.js?v=136"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111714">
   <title>Бюро досліджень — ігровий портал</title>
@@ -291,11 +291,11 @@ body:has(#roomView.active){overflow:hidden}
 @media(max-width:599px){.material-thumb{grid-row:auto}.material-buttons{grid-column:1/-1}.material-row .btn{min-height:38px}}
 </style>
 <link rel="stylesheet" href="/portal-rules.css?v=51">
-<link rel="stylesheet" href="/tabletop.css?v=134">
+<link rel="stylesheet" href="/tabletop.css?v=136">
 <link rel="stylesheet" href="/bureau-dashboard.css?v=135">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=135"></script>
+<script src="/locale.js?v=136"></script>
 <script src="/sheet-print-labels.js?v=122"></script>
 <script src="/localized-sheet.js?v=122"></script>
 <style>
@@ -308,10 +308,10 @@ body:has(#roomView.active){overflow:hidden}
 </style>
 <link rel="stylesheet" href="/migration-restored.css?v=95">
 <link rel="icon" href="/favicon.ico?v=97" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=97"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=97">
-<link rel="stylesheet" href="/portal-fonts.css?v=135"><link rel="stylesheet" href="/material-library.css?v=126"><script defer src="/portal-fonts.js?v=135"></script>
-<link rel="stylesheet" href="/portal-appearance.css?v=135"><script defer src="/portal-appearance.js?v=135"></script>
+<link rel="stylesheet" href="/portal-fonts.css?v=135"><link rel="stylesheet" href="/material-library.css?v=136"><script defer src="/portal-fonts.js?v=136"></script>
+<link rel="stylesheet" href="/portal-appearance.css?v=136"><script defer src="/portal-appearance.js?v=136"></script>
 
-<link rel="stylesheet" href="/portal-room.css?v=115">
+<link rel="stylesheet" href="/portal-room.css?v=136">
 <style>body[data-admin-embedded] main.app,body[data-admin-embedded] #siteUpdateNotice,body[data-admin-embedded] [data-action="site-management"]{display:none!important}body[data-admin-embedded]{min-height:100dvh}body[data-admin-embedded] dialog:not(.library-editor):not(.library-access-popup){width:calc(100vw - 12px);max-width:none;max-height:calc(100dvh - 12px);margin:auto}body[data-admin-embedded] dialog.library-browser{height:calc(100dvh - 12px)}body[data-admin-embedded]:has(dialog[open]) #embedded-editor-status{display:none}#embedded-editor-status{padding:24px;color:var(--muted)}</style>
 <link rel="stylesheet" href="/investigator-sheet.css?v=126">
 </head>
@@ -398,13 +398,14 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 <script src="/portal-rules.js?v=129"></script>
 <script src="/portal-localization.js?v=115"></script>
 <script src="/check-random.js?v=126"></script>
-<script src="/evidence-board.js?v=134"></script>
-<script src="/tabletop.js?v=134"></script>
+<script src="/material-picker.js?v=136"></script>
+<script src="/evidence-board.js?v=136"></script>
+<script src="/tabletop.js?v=136"></script>
 <script src="/room-feedback.js?v=126"></script>
 <script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=124"></script>
 
 <script src="/material-image-viewer.js?v=117"></script>
-<script src="/material-library.js?v=134"></script>
+<script src="/material-library.js?v=136"></script>
 <script src="/audio-timeline.js?v=108"></script>
 <script>
 (()=>{
@@ -422,7 +423,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   const privateNotices=window.createPrivateChatNotices({state,storage:localStorage,translate:key=>uiText(key),onOpen:()=>renderPrivateThread()});
   let directCursor=0,directGeneration=0,privateView='';
   const modal=$('#modal');
-  const structuredMaterials=window.createRoomMaterialLibrary({mount:$('#structuredMaterialsMount'),onOpenMap:()=>roomExtras.openMap(),onPin:id=>tabletop.pinMaterial(id),onReturn:()=>tabletop.returnToTable(),onError:message=>toast(message),onNotify:message=>toast(message),isActive:()=>$('#roomView').classList.contains('active'),onCount:count=>{$('#clueCount').textContent=count;}});
+  const structuredMaterials=window.createRoomMaterialLibrary({mount:$('#structuredMaterialsMount'),onOpenMap:()=>roomExtras.openMap(),onPin:(id,shared)=>tabletop.pinMaterial(id,shared),onReturn:()=>tabletop.returnToTable(),onError:message=>toast(message),onNotify:message=>toast(message),isActive:()=>$('#roomView').classList.contains('active'),onCount:count=>{$('#clueCount').textContent=count;}});
   let interfaceLanguage=localStorage.getItem('cth-interface-language')||'uk';
   if(!['uk','ru','en'].includes(interfaceLanguage))interfaceLanguage='uk';
   const locale=window.cthLocale;
@@ -800,7 +801,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     return `<button class="btn" data-action="site-management">← ${siteManagementTitle()}</button><button class="btn" data-action="close-modal">${uiText("Закрити")}</button>`;
   }
   const portalRules=createPortalRules({modal,openModal,supabase,escape:esc});
-  const tabletop=window.createTabletop({state,rpc:async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;},toast:message=>toast(message),translate:key=>uiText(key),avatar:member=>participantAvatar(member),openMaterials:()=>structuredMaterials.show(),openMaterial:id=>structuredMaterials.openOnTable(id),openSheet:member=>{if(!member){if(state.role==='keeper')editMemberSheets();else openPlayerSheet();}else if(state.role==='keeper')sheet(member.user_id,member.display_name,member.prepared_sheet_id||undefined);else if(member.user_id===state.userId)openPlayerSheet();else void viewParticipant(member.user_id);},roomSettings:()=>state.role==='keeper'?roomSettings():gameInfo(),addMaterial:()=>{tabletop.showMaterials();structuredMaterials.create();},upload:()=>$('#uploadInput').click()});
+  const tabletop=window.createTabletop({state,rpc:async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;},toast:message=>toast(message),translate:key=>uiText(key),avatar:member=>participantAvatar(member),openMaterials:()=>structuredMaterials.show(),openMaterial:(id,objectId)=>structuredMaterials.openOnTable(id,objectId),openSheet:member=>{if(!member){if(state.role==='keeper')editMemberSheets();else openPlayerSheet();}else if(state.role==='keeper')sheet(member.user_id,member.display_name,member.prepared_sheet_id||undefined);else if(member.user_id===state.userId)openPlayerSheet();else void viewParticipant(member.user_id);},roomSettings:()=>state.role==='keeper'?roomSettings():gameInfo(),addMaterial:()=>{tabletop.showMaterials();structuredMaterials.create();},upload:()=>$('#uploadInput').click()});
   async function openTabletop(button){if(!state.gameId){tabletop.setEnabled(true);projects();return;}await openCurrentRoom(button,true);}
 
   function activeRoomKey(){return 'cth-active-room:'+state.userId}
@@ -1185,7 +1186,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     image.style.transform='translate('+Number(x)+'%,'+Number(y)+'%) scale('+Math.max(1,Math.min(3,Number(zoom)||1))+')';
   }
   function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-  async function loadAccountRole(){const {data,error}=await supabase.rpc('my_account_role').abortSignal(AbortSignal.timeout(12000));if(error)throw new Error('Не вдалося перевірити права акаунта. Онови сторінку та спробуй ще раз.');state.accountRole=data||'player';state.role=state.accountRole==='player'?'player':'keeper'}
+  async function loadAccountRole(){const {data,error}=await supabase.rpc('my_account_role').abortSignal(AbortSignal.timeout(12000));if(error)throw new Error('Не вдалося перевірити права акаунта. Онови сторінку та спробуй ще раз.');state.accountRole=data||'player';if(state.accountRole!=='admin')for(const link of $$('[data-admin-link]'))link.remove();state.role=state.accountRole==='player'?'player':'keeper'}
   async function enterWithSession(session,restoreRoom=false){
     if(!session?.user||session.user.is_anonymous)throw new Error('Увійди через Google.');
     state.userId=session.user.id;state.email=session.user.email||'';state.name=session.user.user_metadata?.display_name||'Дослідник';
@@ -1200,7 +1201,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(launch.get('tabletop')==='1')await openTabletop($('#portalOpenRoom'));
     if(state.accountRole==='admin'){
       if(adminEmbedded)document.querySelector('#embedded-editor-status').textContent='Редактор закрито. Повернися до кабінету або відкрий його знову.';
-      for(const host of $$('.top-actions'))if(!host.querySelector('[data-admin-link]')){
+      for(const host of $$('#portalView .top-actions,#roomView .room-controls'))if(!host.querySelector('[data-admin-link]')){
         const link=document.createElement('a');link.href='/migration/admin/';link.className='btn';link.dataset.adminLink='true';link.textContent='Кабінет адміністратора';host.prepend(link);
       }
       const tool=launch.get('tool');
@@ -1725,7 +1726,6 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
       ? `<div class="site-settings-section"><h3>${uiText("Налаштування гри для ведучого")}</h3><button class="btn" data-action="request-keeper">${uiText("Запит на роль ведучого")}</button></div>`
       : '';
     openInterfaceModal(uiText("Налаштування сайту"),`
-      ${state.accountRole==='admin'?'<div class="settings-row"><a class="btn" href="/migration/admin/">'+uiText('Кабінет адміністратора')+'</a></div>':''}
       <div class="settings-row"><label for="accountDisplayName">Ім’я на порталі</label><input id="accountDisplayName" maxlength="24" autocomplete="nickname" value="${esc(state.name||'')}" aria-label="Ім’я на порталі"><button class="btn" id="saveAccountName">Зберегти ім’я</button></div>
       <div class="settings-row">
         <label for="interfaceLanguage">${uiText("Мова інтерфейсу")}</label>

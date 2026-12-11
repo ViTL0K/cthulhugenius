@@ -5,6 +5,7 @@ import { handleMaterialLibrary, libraryFileAccess, ensureMaterialLibrary } from 
 import { accountRole } from './site-account.mjs';
 import { sessionUser } from './google-auth.mjs';
 import { handleRooms } from './rooms.mjs';
+import { readEvidenceMaterial } from './evidence-board.mjs';
 import { tabletopRpc } from './tabletop.mjs';
 import { initialCards } from './rule-seed.mjs';
 
@@ -185,7 +186,7 @@ async function rpc(ctx,name,a,request,env){
     const result=await put(ctx,'game_character_sheets',{...row,players_visible:a.visible,updated_at:now()});await event(ctx,row.game_id,'character-sheet-access-updated');return {id:result.id,players_visible:result.players_visible};
   }
   const game=a.target_game;const m=access(ctx,game);
-  if(['get_tabletop_state','set_tabletop_background','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
+  if(['get_tabletop_state','set_tabletop_background','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
   if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
   if(name==='set_room_schedule'){
     access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'Europe/Kyiv';
@@ -271,10 +272,11 @@ async function rpc(ctx,name,a,request,env){
 }
 async function fileApi(ctx,request,url) {
   const path=url.searchParams.get('path')||'';const game=path.split('/')[0];
-  const sceneUpload=request.method==='PUT'&&url.searchParams.has('scene');access(ctx,game,!sceneUpload&&(url.searchParams.has('list')||request.method!=='GET'));if(sceneUpload){const current=await tabletopRpc(ctx,'get_tabletop_state',{target_game:game});if(current.scene.id!==url.searchParams.get('scene'))fail('Сцена змінилася. Онови стіл.',409);}
+  let pinnedAccess=false;if(request.method==='GET'&&url.searchParams.has('material_object')&&!url.searchParams.has('list')){const target=url.searchParams.get('target_game'),membership=member(ctx,target);if(!membership)fail('Кімната недоступна.',403);const material=await readEvidenceMaterial(ctx,target,url.searchParams.get('material_object'),membership.role==='keeper');if(material.file_path!==path)fail('Файл недоступний.',404);pinnedAccess=true;}
+  const sceneUpload=request.method==='PUT'&&url.searchParams.has('scene');if(!pinnedAccess)access(ctx,game,!sceneUpload&&(url.searchParams.has('list')||request.method!=='GET'));if(sceneUpload){const current=await tabletopRpc(ctx,'get_tabletop_state',{target_game:game});if(current.scene.id!==url.searchParams.get('scene'))fail('Сцена змінилася. Онови стіл.',409);}
   if(request.method==='GET'&&url.searchParams.has('list'))return json({data:(await raw(ctx,'files',game)).map(f=>({id:f.id,name:f.id.slice(game.length+1),created_at:f.created_at,metadata:{mimetype:f.type}}))});
   const existing=(await raw(ctx,'files',game)).find(r=>r.id===path);
-  if(request.method==='GET'&&member(ctx,game).role!=='keeper'){
+  if(request.method==='GET'&&!pinnedAccess&&member(ctx,game).role!=='keeper'){
     const allowed=await libraryFileAccess(ctx.db,game,path,ctx.user.id);
     const activeLibrary=await ctx.db.prepare('SELECT 1 AS active FROM room_material_versions WHERE game_id=?').bind(game).first();
     let sceneAllowed=false;if(existing?.scene_id){const current=await tabletopRpc(ctx,'get_tabletop_state',{target_game:game});sceneAllowed=current.evidence.objects.some(o=>o.file_path===path);}if(!sceneAllowed&&(existing?.scene_id||allowed===false||(allowed===null&&activeLibrary)))fail('Файл недоступний.',404);

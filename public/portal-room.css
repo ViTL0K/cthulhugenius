@@ -85,3 +85,7 @@ html,body{max-width:100%;overflow-x:hidden}#roomView *,#appearanceSettings *{box
 @media(max-width:540px){.private-notes-toolbar{gap:8px;flex-wrap:wrap}.private-notes-toolbar>.btn{margin-left:auto}.private-notes-toolbar>div{flex-basis:100%}#newPrivateNote{scroll-margin-top:140px}.private-note-card>summary{padding:12px}#roomView .library-crumbs button{padding:7px 9px}}
 
 .portal-home-brand{color:inherit;text-decoration:none}.portal-home-brand:focus-visible{outline:2px solid var(--gold);outline-offset:5px;border-radius:12px}
+
+#roomView .room-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:280px;gap:6px}#roomView .room-controls>[data-admin-link]{flex-basis:100%;order:2;font-size:11px;padding:5px 9px;text-align:center;justify-self:end}#roomView .room-head{align-items:start}#roomView .room-controls .room-id{order:0}
+
+@media(max-height:560px) and (min-width:701px){#roomView .room:has([data-admin-link]){grid-template-rows:minmax(72px,auto) minmax(80px,1fr) auto}}
