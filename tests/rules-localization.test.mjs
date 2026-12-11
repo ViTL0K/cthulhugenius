@@ -57,3 +57,7 @@ test('editing retains the original authored text and user changes are not replac
  const built=screen('en');await built.view.open();built.click('edit','first-game');assert.equal(built.modal.querySelector('[name=title]').value,initialCards[0].title);assert.equal(built.modal.querySelector('[name=body]').value,initialCards[0].body);
  built.click('add-example');assert.match(built.modal.textContent,/Check/);assert.doesNotMatch(built.modal.querySelector('[data-rule-examples]').textContent,/[А-Яа-яІіЇїЄє]/);
 });
+
+test('direct rule shortcuts and hero/tabletop guides respect the selected language',async()=>{
+ const s=screen('en');await s.view.open('dice-and-investigation','opposed');assert.match(s.modal.textContent,/Opposed|opposed/);s.view.guide('hero');assert.match(s.modal.textContent,/Creating an investigator/);assert.doesNotMatch(s.modal.textContent,/[А-Яа-яІіЇїЄє]/);s.view.guide('tools');assert.match(s.modal.textContent,/Tabletop tools/);assert.match(s.modal.textContent,/sector/);await s.view.open(['dice-and-investigation','sanity-and-combat']);assert.ok(s.modal.querySelectorAll('[data-rule-action=open]').length>=2);
+});

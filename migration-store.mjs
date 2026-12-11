@@ -4,7 +4,7 @@ import { normalizeAudioCommand } from './room-audio-state.mjs';
 import { handleMaterialLibrary, libraryFileAccess, ensureMaterialLibrary } from './material-library.mjs';
 import { accountRole } from './site-account.mjs';
 import { sessionUser } from './google-auth.mjs';
-import { handleRooms } from './rooms.mjs';
+import { ensureRoomSchema,handleRooms } from './rooms.mjs';
 import { readEvidenceMaterial } from './evidence-board.mjs';
 import { tabletopRpc } from './tabletop.mjs';
 import { initialCards } from './rule-seed.mjs';
@@ -174,7 +174,7 @@ async function rpc(ctx,name,a,request,env){
   if(name==='submit_feedback'){const text=String(a.text||'').trim();if(!text||text.length>4000)fail('Вкажи опис до 4000 символів.');return put(ctx,'feedback',{user_id:ctx.user.id,display_name:ctx.user.display_name,kind:String(a.kind||'Повідомлення').slice(0,100),text,status:'new',created_at:now()});}
   if(name==='list_my_games'){const r=await roomCall(ctx,request,env,'');return r.rooms.map(g=>({...g,room_code:g.code}));}
   if(name==='create_game')return roomCall(ctx,request,env,'',{title:a.game_title,description:a.game_description});
-  if(name==='join_game')return roomCall(ctx,request,env,'/join',{code:a.code_to_join});
+  if(name==='join_game')return roomCall(ctx,request,env,'/join',{code:a.code_to_join,player_name:a.player_name});
   if(name==='assign_game_character_sheet'){
     const sheet=(await raw(ctx,'game_character_sheets')).find(r=>r.id===a.target_sheet);if(!sheet)fail('Лист не знайдено.',404);access(ctx,sheet.game_id,true);
     if(a.target_user&&!await ctx.db.prepare("SELECT 1 FROM game_members WHERE game_id=? AND user_id=? AND role='player'").bind(sheet.game_id,a.target_user).first())fail('Гравця не знайдено.');
@@ -187,6 +187,12 @@ async function rpc(ctx,name,a,request,env){
   }
   const game=a.target_game;const m=access(ctx,game);
   if(['get_tabletop_state','set_tabletop_background','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','set_evidence_background','get_evidence_background','move_evidence_sector','set_evidence_link_style','bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
+  if(['set_game_archived','update_game_details'].includes(name)){
+    const owner=await ctx.db.prepare('SELECT keeper_id FROM games WHERE id=?').bind(game).first();if(m.role!=='keeper'||ctx.role!=='admin'&&owner?.keeper_id!==ctx.user.id)fail('Пригодою керує її власник.',403);
+    if(name==='set_game_archived'){if(typeof a.archived!=='boolean')fail('Перевір стан архіву.');await ensureRoomSchema(ctx.db);await ctx.db.prepare('INSERT INTO game_lifecycle(game_id,archived) VALUES(?,?) ON CONFLICT(game_id) DO UPDATE SET archived=excluded.archived').bind(game,Number(a.archived)).run();}
+    else{const title=typeof a.title==='string'?a.title.trim():'',description=typeof a.description==='string'?a.description.trim():'';if(!title||title.length>100||description.length>1000)fail('Перевір назву та опис пригоди.');await ctx.db.prepare('UPDATE games SET title=?,description=? WHERE id=?').bind(title,description,game).run();}
+    await event(ctx,game,'room-updated');return {ok:true};
+  }
   if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
   if(name==='set_room_schedule'){
     access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'Europe/Kyiv';

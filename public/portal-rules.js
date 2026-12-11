@@ -182,7 +182,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
       close + create, 'rules');
   }
 
-  async function open() {
+  async function open(cardId=null,section=null) {
     canEdit = false;
     cards = [];
     showModal('Правила гри',
@@ -193,7 +193,7 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
       if (!modal.open || !loading.isConnected) return;
       cards = result.cards;
       canEdit = result.canEdit;
-      renderList();
+      const selected=cards.find(c=>c.id===cardId);if(Array.isArray(cardId)){showModal('Талан, глузд, бій','<div class="rule-grid">'+cards.filter(c=>cardId.includes(c.id)).map(entry).join('')+'</div>',back+close,'rules');}else if(selected){readCard(selected);if(section==='opposed'){const heading=[...modal.querySelectorAll('.rule-text h2,.rule-text h3')].find(n=>/протист|противостоя|opposed/i.test(n.textContent));heading?.scrollIntoView?.({block:'start'});heading?.classList.add('rule-focus-heading');}}else renderList();
     } catch (error) {
       if (!modal.open || !loading.isConnected) return;
       const retry = '<button class="btn" data-rule-action="retry">Спробувати ще раз</button>';
@@ -345,6 +345,9 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
       case 'back':
         renderList();
         break;
+      case 'hub':
+        open();
+        break;
       case 'retry':
         open();
         break;
@@ -421,5 +424,9 @@ function createPortalRules({ modal, openModal, supabase, escape }) {
     }
   });
 
-  return { open };
+  function guide(kind){
+    const words={uk:{hero:'Створення героя',tools:'Пояснення інструментів ігрового столу',heroText:'Увійди до пригоди та відкрий «Листи героїв» у лівому меню. Ведучий може створити підготовлений лист і призначити його гравцю. Гравець відкриває власний лист або обирає призначеного героя. Заповни ім’я, характеристики, вміння й історію за домовленістю з ведучим. Зміни листа зберігаються для цієї пригоди.',toolsText:'Кімната показує матеріали, а Ігровий стіл — полотно. Перемикайся верхніми вкладками. Перетягуй полотно мишкою й масштабуй коліщатком. Через «+ Додати» створи нотатку, картку, сектор або обери матеріал бібліотеки. Потягни від точки на краю картки до іншої картки, щоб створити зв’язок; клікни лінію для її налаштування. Замок фіксує картку. Заголовок сектора переносить незакріплені картки всередині разом. Фото, колір і затемнення змінюються в «Вигляд і фіксація». Кидки й спільний чат розташовані праворуч, аудіомікшер — унизу.'},ru:{hero:'Создание героя',tools:'Инструменты игрового стола',heroText:'Войди в приключение и открой «Листы героев» в левом меню. Ведущий создаёт подготовленный лист и назначает его игроку. Игрок открывает свой лист или выбирает назначенного героя. Заполни имя, характеристики, умения и историю по договорённости с ведущим. Лист сохраняется для этого приключения.',toolsText:'Комната показывает материалы, Игровой стол — полотно. Переключайся верхними вкладками. Перемещай полотно мышью и меняй масштаб колёсиком. Через «+ Добавить» создай заметку, карточку, сектор или выбери материал библиотеки. Потяни от точки на краю карточки к другой карточке для связи; нажми линию для настройки. Замок фиксирует карточку. Заголовок сектора переносит незакреплённые карточки внутри вместе. Фото, цвет и затемнение меняются в настройках вида карточки. Броски и общий чат справа, аудиомикшер — внизу.'},en:{hero:'Creating an investigator',tools:'Tabletop tools',heroText:'Enter an adventure and open Character sheets in the left menu. The Keeper can create a prepared sheet and assign it to a player. Players open their own sheet or choose an assigned investigator. Agree on the name, characteristics, skills and background with the Keeper. The sheet is saved for this adventure.',toolsText:'Room shows handouts; Tabletop shows the canvas. Switch using the top tabs. Drag the canvas to pan and use the wheel to zoom. Use + Add for notes, cards, sectors or library materials. Drag an edge port to another card to connect them; click the line to edit it. The lock fixes a card in place. Drag a sector heading to move its unlocked cards together. Card appearance controls photos, colors and shading. Rolls and common chat are on the right; the audio mixer is below.'}};
+    const c=words[language()]||words.uk;showModal(c[kind==='hero'?'hero':'tools'],`<section class="rule-text portal-guide"><p>${escape(c[kind==='hero'?'heroText':'toolsText'])}</p>${kind==='hero'?'<button class="btn primary" data-action="hero-hub">'+t('Листи героїв')+'</button>':''}</section>`,'<button class="btn" data-rule-action="hub">'+t('Правила гри')+'</button>'+close,'rules');
+  }
+  return { open,guide };
 }

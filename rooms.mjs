@@ -8,9 +8,10 @@ function json(data, status = 200) {
 }
 
 async function listRooms(db, user, env) {
+  await ensureRoomSchema(db);
   const {results} = await db.prepare(
     'SELECT g.id, g.title, g.description, m.role, ' +
-    "g.room_code AS code " +
+    "g.room_code AS code, COALESCE((SELECT archived FROM game_lifecycle WHERE game_id=g.id),0) AS archived " +
     'FROM game_members m JOIN games g ON g.id = m.game_id WHERE m.user_id = ? ' +
     'ORDER BY g.created_at DESC, g.id'
   ).bind(user.id).all();
@@ -56,12 +57,15 @@ async function joinRoom(db, user, data) {
   const windowStart=Math.floor(Date.now()/60000);
   const attempts=await db.prepare('INSERT INTO migration_join_attempts(user_id,window_start,attempts) VALUES(?,?,1) ON CONFLICT(user_id) DO UPDATE SET attempts=CASE WHEN window_start=excluded.window_start THEN attempts+1 ELSE 1 END,window_start=excluded.window_start RETURNING attempts').bind(user.id,windowStart).first();
   if(attempts.attempts>10)return json({error:'Забагато спроб. Спробуй приєднатися через хвилину.'},429);
-  const game = await db.prepare('SELECT id FROM games WHERE room_code = ?').bind(code).first();
+  const game = await db.prepare('SELECT g.id,COALESCE(l.archived,0) AS archived FROM games g LEFT JOIN game_lifecycle l ON l.game_id=g.id WHERE g.room_code = ?').bind(code).first();
   if (!game) return json({error: 'Кімнату за цим кодом не знайдено.'}, 404);
+  if(game.archived)return json({error:'Цю пригоду архівовано. Попроси ведучого відновити її.'},410);
+  const requestedName=data?.player_name;if(requestedName!==undefined&&typeof requestedName!=='string')return json({error:'Перевір ім’я гравця.'},400);const displayName=typeof requestedName==='string'?requestedName.trim():memberName(user);if(!displayName||Array.from(displayName).length>24||/[\x00-\x1f]/.test(displayName))return json({error:'Вкажи ім’я від 1 до 24 символів.'},400);
   await db.prepare(
     'INSERT INTO game_members (game_id, user_id, display_name, role) ' +
     "SELECT id, ?, ?, 'player' FROM games WHERE id = ? ON CONFLICT (game_id, user_id) DO NOTHING"
-  ).bind(user.id, memberName(user), game.id).run();
+  ).bind(user.id, displayName, game.id).run();
+  if(requestedName!==undefined)await db.prepare("UPDATE game_members SET display_name=? WHERE game_id=? AND user_id=? AND role='player'").bind(displayName,game.id,user.id).run();
   return json({id: game.id});
 }
 
@@ -85,9 +89,10 @@ const createMessages = `CREATE TABLE IF NOT EXISTS migration_room_messages (
 
 const roomSchemas = new WeakMap();
 
-function ensureRoomSchema(db) {
+export function ensureRoomSchema(db) {
   if (!roomSchemas.has(db)) {
     const initialization = (async () => {
+      await db.prepare('CREATE TABLE IF NOT EXISTS game_lifecycle(game_id TEXT PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,archived INTEGER NOT NULL DEFAULT 0)').run();
       await db.prepare('CREATE TABLE IF NOT EXISTS migration_join_attempts(user_id TEXT PRIMARY KEY NOT NULL REFERENCES site_users(id) ON DELETE CASCADE,window_start INTEGER NOT NULL,attempts INTEGER NOT NULL)').run();
       await db.prepare(createMessages).run();
       await db.prepare(
