@@ -5,10 +5,10 @@ import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-function board(){
+function board(options={}){
  const {window,document}=parseHTML('<html><body><div id="tools"></div><div id="world"></div></body></html>'),calls=[],state={gameId:'room',userId:'alice'};
  window.HTMLElement.prototype.showModal=function(){this.open=true;};window.HTMLElement.prototype.close=function(){this.open=false;this.dispatchEvent(new window.Event('close'));};
- const context=vm.createContext({window,document,fetch:async()=>({ok:true,json:async()=>({card:{title:'Матеріал',image:'data:image/png;base64,eA==',body:'Повний опис'}})}),confirm:()=>true,console,setTimeout,clearTimeout,innerWidth:1200,innerHeight:900});vm.runInContext(read('public/evidence-paths.js'),context);vm.runInContext(read('public/evidence-board.js'),context);
+ const context=vm.createContext({...options.runtime,window,document,fetch:async()=>({ok:true,json:async()=>({card:{title:'Матеріал',image:'data:image/png;base64,eA==',body:'Повний опис'}})}),confirm:()=>true,console,setTimeout,clearTimeout,innerWidth:1200,innerHeight:900});vm.runInContext(read('public/evidence-paths.js'),context);vm.runInContext(read('public/evidence-board.js'),context);
  const api=window.createEvidenceBoard({state,world:document.querySelector('#world'),toolbar:document.querySelector('#tools'),geometry:()=>({width:1000,height:700,zoom:.5}),mutate:async(name,args)=>{calls.push({name,args});return {};},rpc:async(name,args)=>{calls.push({name,args});return {image_revision:1,image:'data:image/png;base64,eA=='};},refresh:async()=>{},openMaterial:(id,objectId)=>calls.push({name:'open-material',id,objectId}),uploadFile:async file=>{calls.push({name:'file-upload',file});}});
  const objects=[{id:'one',created_by:'alice',title:'<script>Clue</script>',kind:'image',body:'First clue',has_image:1,image_revision:1,x:.1,y:.1,w:.2,h:.3,revision:1,z:0},{id:'two',created_by:'bob',title:'Note',kind:'note',body:'Second clue',has_image:0,x:.5,y:.1,w:.2,h:.3,revision:1,z:0}],links=[{id:'thread',from_id:'one',to_id:'two'}];
  api.render({objects,links},'scene',false);
@@ -73,4 +73,16 @@ test('sector title drag moves contained cards as a group while a locked card sta
 });
 test('line inspector autosaves color, curve, dash, arrows and plain-text label, and card photo backgrounds render independently',async()=>{
  const s=board();s.fire(s.document.querySelector('.evidence-threads g'),'click',{clientX:200,clientY:100});const form=s.document.querySelector('.evidence-line-inspector form');form.querySelector('input[type=color]').value='#44b7b0';const text=form.querySelector('input:not([type])');text.value='<aliбi>';s.fire(text,'input');await new Promise(resolve=>setTimeout(resolve,190));const style=s.calls.find(c=>c.name==='set_evidence_link_style');assert.equal(style.args.color,'#44b7b0');assert.equal(style.args.label,'<aliбi>');assert.equal(style.args.model,'bezier');assert.equal(style.args.dashed,false);assert.equal(style.args.arrows,'none');assert.ok(s.document.querySelector('.evidence-line-label'));s.api.render({objects:[{...s.objects[0],has_background:1,background_revision:1,background_mode:'photo',background_darkness:.35}],links:[]},'scene',false);await flush();assert.ok(s.document.querySelector('.evidence-photo-card'));assert.equal(s.document.querySelector('.evidence-card-shade').style.opacity,'0.35');assert.match(s.document.querySelector('.evidence-card-background').src,/data:image/);s.api.dispose();
+});
+
+
+test('unchanged snapshots retain cards and threads; one remote edit retains its neighbour',()=>{
+ const s=board(),one=s.document.querySelector('[data-evidence-id="one"]'),two=s.document.querySelector('[data-evidence-id="two"]'),thread=s.document.querySelector('.evidence-line');
+ s.api.render({objects:s.objects,links:s.links},'scene',false);assert.equal(s.document.querySelector('[data-evidence-id="one"]')===one,true);assert.equal(s.document.querySelector('.evidence-line')===thread,true);
+ s.api.render({objects:s.objects.map(o=>o.id==='one'?{...o,title:'Changed',revision:2}:o),links:s.links},'scene',false);assert.equal(s.document.querySelector('[data-evidence-id="two"]')===two,true);assert.equal(s.document.querySelector('[data-evidence-id="one"] strong').textContent,'Changed');s.api.dispose();
+});
+test('pointer bursts batch into one frame, preserve unrelated threads and commit final geometry once',async()=>{
+ const frames=[],s=board({runtime:{requestAnimationFrame:fn=>frames.push(fn)}});s.api.render({objects:[...s.objects,{...s.objects[1],id:'three',x:.8}],links:[...s.links,{id:'unrelated',from_id:'two',to_id:'three'}]},'scene',false);const card=s.document.querySelector('[data-evidence-id="one"]'),neighbour=s.document.querySelector('[data-evidence-id="two"]'),thread=s.document.querySelector('[data-link-id="unrelated"]');
+ s.fire(card,'pointerdown',{button:0,clientX:100,clientY:100});for(let n=1;n<=40;n++)s.fire(card,'pointermove',{clientX:100+n,clientY:100+n});assert.equal(frames.length,1);assert.equal(card.style.left,'10%');assert.equal(s.calls.some(c=>c.name==='move_evidence_object'),false);frames.shift()();assert.equal(card.style.left,'18%');assert.equal(s.document.querySelector('[data-evidence-id="two"]')===neighbour,true);assert.equal(s.document.querySelector('[data-link-id="unrelated"]')===thread,true);
+ s.fire(card,'pointermove',{clientX:150,clientY:150});s.fire(card,'pointerup',{clientX:150,clientY:150});await flush();const commits=s.calls.filter(c=>c.name==='move_evidence_object');assert.equal(commits.length,1);assert.equal(commits[0].args.x,.2);assert.equal(card.style.left,'20%');s.api.dispose();for(const fn of frames)fn();
 });

@@ -5,7 +5,7 @@
     if(limited&&Date.now()<Date.parse(limited.retry_at))return {data:null,error:limited};
     limited=null;
     try{
-      const r=await fetch('/api/migration/bridge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal,cache:'no-store'});
+      const r=await fetch('/api/migration/bridge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000),cache:'no-store'});
       const result=await r.json();if(!r.ok&&!result.error)result.error={message:'Не вдалося виконати запит.'};if(['DATABASE_DAILY_READ_LIMIT','DATABASE_DAILY_WRITE_LIMIT'].includes(result.error?.code)&&Number.isFinite(Date.parse(result.error.retry_at))){limited={...result.error,message:'Вичерпано денний ліміт бази Cloudflare. Доступ відновиться після '+new Date(result.error.retry_at).toLocaleString()+'.'};result.error=limited;}return result;
     }catch(e){return {data:null,error:{message:e.message}};}
   }
@@ -46,14 +46,14 @@
   function rpc(name,args={}){const task={then:(a,b)=>request({kind:'rpc',name,args},task.signal).then(a,b),abortSignal(signal){task.signal=signal;return task;}};return task;}
   const channels=new Set();
   class Channel {
-    constructor(name,options){this.name=name;this.options=options;this.handlers=[];this.snapshots=new Map();this.cursors={};this.broadcasts=new Set();this.presence={};this.closed=false;}
+    constructor(name,options){this.name=name;this.options=options;this.handlers=[];this.snapshots=new Map();this.cursors={};this.broadcasts=new Set();this.presence={};this.closed=false;this.controller=new AbortController();}
     on(type,filter,callback){this.handlers.push({type,filter,callback});return this;}
     game(){return /[a-f0-9-]{36}/.exec(this.name)?.[0]||this.handlers.map(h=>/game_id=eq\.([a-f0-9-]{36})/.exec(h.filter.filter||'')?.[1]).find(Boolean);}
     async poll(){
       if(this.closed||this.busy||document.hidden||!this.game())return;this.busy=true;
       try{
         const tables=[...new Set(this.handlers.filter(h=>h.type==='postgres_changes').map(h=>h.filter.table))];
-        const {data,error}=await request({kind:'realtime',game:this.game(),tables,cursors:this.cursors});if(error||this.closed)return;
+        const {data,error}=await request({kind:'realtime',game:this.game(),tables,cursors:this.cursors},this.controller.signal);if(error||this.closed){if(!this.closed){this.ready=false;this.callback?.('CHANNEL_ERROR');}return;}
         for(const table of tables){const list=data[table]||[];
           if(Number.isSafeInteger(data.cursors?.[table])){
             if(Object.hasOwn(this.cursors,table))for(const row of list)for(const h of this.handlers.filter(h=>h.type==='postgres_changes'&&h.filter.table===table&&(h.filter.event==='*'||h.filter.event==='INSERT')))h.callback({eventType:'INSERT',new:row,old:{}});
@@ -70,15 +70,16 @@
           if(signature!==this.audioCatalog){this.audioCatalog=signature;for(const h of this.handlers)if(h.type==='broadcast'&&h.filter.event==='audio-catalog')h.callback({payload:data.audioCatalog});}
         }
         if(data.audioState&&this.audioCommand!==data.audioState.command_id){this.audioCommand=data.audioState.command_id;for(const h of this.handlers)if(h.type==='broadcast'&&h.filter.event==='audio-state')h.callback({payload:{...data.audioState,restore:true}});}
+        const recentBroadcasts=new Set((data.broadcasts||[]).map(row=>row.id));for(const id of this.broadcasts)if(!recentBroadcasts.has(id))this.broadcasts.delete(id);
         for(const row of data.broadcasts||[]){if(this.broadcasts.has(row.id))continue;this.broadcasts.add(row.id);if(row.sender_id===this.ownUser)continue;for(const h of this.handlers)if(h.type==='broadcast'&&h.filter.event===row.event)h.callback({payload:row.payload});}
-        this.presence=Object.fromEntries((data.presence||[]).map(r=>[r.payload.user_id,[r.payload]]));for(const h of this.handlers)if(h.type==='presence')h.callback();
+        const presence=Object.fromEntries((data.presence||[]).map(r=>[r.payload.user_id,[r.payload]]));if(JSON.stringify(presence)!==JSON.stringify(this.presence)){this.presence=presence;for(const h of this.handlers)if(h.type==='presence')h.callback();}if(!this.ready){this.ready=true;this.callback?.('SUBSCRIBED');}
       }finally{this.busy=false;}
     }
-    subscribe(callback){channels.add(this);this.poll().then(()=>callback?.('SUBSCRIBED'));this.timer=setInterval(()=>void this.poll(),3500);return this;}
+    subscribe(callback){if(this.closed||this.timer)return this;this.callback=callback;channels.add(this);void this.poll();this.timer=setInterval(()=>void this.poll(),3500);return this;}
     async send(message){const {error}=await request({kind:'realtime',action:'send',game:this.game(),event:message.event,payload:message.payload});return error?'error':'ok';}
     async track(payload){this.ownUser=payload.user_id;const {error}=await request({kind:'realtime',action:'track',game:this.game(),payload});return error?'error':'ok';}
     presenceState(){return this.presence;}
-    async unsubscribe(){this.closed=true;clearInterval(this.timer);channels.delete(this);return 'ok';}
+    async unsubscribe(){this.closed=true;this.controller.abort();clearInterval(this.timer);channels.delete(this);return 'ok';}
   }
   async function fileRequest(path,method='GET',body){try{const r=await fetch('/api/migration/files?path='+encodeURIComponent(path),{method,body,headers:body?{'Content-Type':body.type||'application/octet-stream'}:undefined});const data=await r.json();return r.ok?data:{data:null,error:data.error};}catch(e){return {data:null,error:{message:e.message}};}}
   window.supabase={

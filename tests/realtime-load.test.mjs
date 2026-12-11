@@ -19,7 +19,7 @@ test('cursor progression skips private messages without revealing them or repeat
 });
 test('client requests carry cursors, deliver only new events and pause database calls until a daily limit resets',async()=>{
  const source=readFileSync(new URL('../public/migration-client.js',import.meta.url),'utf8');let poll,current={data:{game_events:[{id:'old',seq:1}],cursors:{game_events:1},broadcasts:[],presence:[]},error:null};const sent=[],received=[],window={location:{origin:'https://portal.test'}};
- vm.runInNewContext(source,{window,document:{hidden:false},setInterval:fn=>{poll=fn;return 1;},clearInterval(){},fetch:async(url,args)=>{sent.push(JSON.parse(args.body));return {ok:!current.error,json:async()=>current};}});
+ vm.runInNewContext(source,{AbortController,AbortSignal,window,document:{hidden:false},setInterval:fn=>{poll=fn;return 1;},clearInterval(){},fetch:async(url,args)=>{sent.push(JSON.parse(args.body));return {ok:!current.error,json:async()=>current};}});
  const client=window.__cthMigrationClient||window.supabase;assert.ok(client);const channel=client.channel('room-'+game).on('postgres_changes',{table:'game_events',event:'INSERT'},message=>received.push(message.new));channel.subscribe();await new Promise(r=>setTimeout(r,0));assert.equal(received.length,0);
  current={data:{game_events:[{id:'new',seq:2}],cursors:{game_events:2},broadcasts:[],presence:[]},error:null};await channel.poll();assert.equal(sent.at(-1).cursors.game_events,1);assert.equal(received[0].id,'new');
  current={data:null,error:{code:'DATABASE_DAILY_READ_LIMIT',retry_at:new Date(Date.now()+3600000).toISOString(),message:'limit'}};await channel.poll();const count=sent.length;await channel.poll();await channel.poll();assert.equal(sent.length,count);await channel.unsubscribe();
