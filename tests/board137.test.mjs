@@ -1,0 +1,39 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import worker from '../worker.mjs';import {setup,game,otherGame,origin,tiny} from './library-helper.mjs';import vm from 'node:vm';import {readFileSync} from 'node:fs';
+function fixture(){const f=setup();return {...f,rpc:async(user,name,args={})=>{const r=await worker.fetch(new Request(origin+'/api/migration/bridge',{method:'POST',headers:{Origin:origin,Cookie:'__Host-poklik-session='+f.tokens[user],'Content-Type':'application/json'},body:JSON.stringify({kind:'rpc',name,args:{target_game:game,scene_id:'room-map',...args}})}),f.env);return {status:r.status,...await r.json()};}};}
+const note={kind:'note',title:'Note',body:'Content',image:'',x:.1,y:.1,w:.2,h:.2};
+const objects=async f=>(await f.rpc('alice','get_tabletop_state')).data.evidence.objects;
+test('blank cards/sectors and card-specific photo backgrounds persist without returning image bytes in snapshots',async()=>{
+ const f=fixture(),id=(await f.rpc('alice','add_evidence_object',{...note,kind:'card',body:''})).data.id,look={id,image:tiny,darkness:.55,mode:'photo'};
+ assert.equal((await f.rpc('bob','set_evidence_background',look)).status,403);assert.equal((await f.rpc('alice','set_evidence_background',{...look,image:'https://evil.test/image'})).status,400);assert.equal((await f.rpc('alice','set_evidence_background',{...look,darkness:1})).status,400);assert.equal((await f.rpc('alice','set_evidence_background',look)).status,200);
+ const row=(await objects(f))[0];assert.equal(row.has_background,1);assert.equal(row.background_mode,'photo');assert.equal(row.background_darkness,.55);assert.equal(row.image,undefined);assert.equal((await f.rpc('bob','get_evidence_background',{id})).data.image,tiny);
+ await f.rpc('alice','set_evidence_background',{...look,image:'',mode:'background'});assert.equal((await objects(f))[0].has_background,0);assert.equal((await f.rpc('outside','get_evidence_background',{id})).status,403);f.DB.db.close();
+});
+test('sector movement is atomic, preserves spacing and excludes locked, outside and other-sector objects',async()=>{
+ const f=fixture(),sector=(await f.rpc('alice','add_evidence_object',{...note,kind:'sector',x:0,y:0,w:1,h:1})).data.id,a=(await f.rpc('alice','add_evidence_object',note)).data.id,b=(await f.rpc('bob','add_evidence_object',{...note,x:.5,y:.6})).data.id,locked=(await f.rpc('alice','add_evidence_object',{...note,x:.3})).data.id,outside=(await f.rpc('alice','add_evidence_object',{...note,x:1.5})).data.id;
+ await f.rpc('alice','set_evidence_style',{id:locked,color:'default',locked:true});let before=await objects(f),members=before.filter(o=>[sector,a,b].includes(o.id)).map(o=>({id:o.id,revision:o.revision}));
+ assert.equal((await f.rpc('bob','move_evidence_sector',{id:sector,dx:.4,dy:.2,members})).status,200);let after=await objects(f);for(const id of [sector,a,b]){assert.ok(Math.abs(after.find(o=>o.id===id).x-before.find(o=>o.id===id).x-.4)<1e-9);assert.ok(Math.abs(after.find(o=>o.id===id).y-before.find(o=>o.id===id).y-.2)<1e-9);}for(const id of [locked,outside])assert.equal(after.find(o=>o.id===id).x,before.find(o=>o.id===id).x);
+ assert.equal((await f.rpc('alice','move_evidence_sector',{id:sector,dx:.1,dy:.1,members})).status,409);assert.deepEqual(await objects(f),after);
+ members=after.filter(o=>[sector,a,b].includes(o.id)).map(o=>({id:o.id,revision:o.revision}));assert.equal((await f.rpc('alice','move_evidence_sector',{id:sector,dx:8,dy:0,members})).status,400);assert.deepEqual(await objects(f),after);
+ await f.rpc('alice','set_evidence_style',{id:sector,color:'default',locked:true});assert.equal((await f.rpc('alice','move_evidence_sector',{id:sector,dx:0,dy:.1,members})).status,409);
+ assert.equal((await f.rpc('alice','remove_evidence_object',{id:sector,revision:2})).status,200);assert.equal((await objects(f)).length,4);f.DB.db.close();
+});
+test('all participants can update visible line styles, revisions reject lost updates, and hidden endpoints revoke access',async()=>{
+ const f=fixture(),card=(await f.create({title:'Clue',kind:'entry',audience:'all',body:'Public'})).card,a=(await f.rpc('keeper','add_evidence_object',{...note,kind:'material',material_id:card.id})).data.id,b=(await f.rpc('alice','add_evidence_object',{...note,x:.7})).data.id,id=(await f.rpc('alice','add_evidence_link',{from_id:b,to_id:a})).data.id;
+ let link=(await f.rpc('bob','get_tabletop_state')).data.evidence.links[0];assert.equal(link.model,'bezier');assert.equal(link.reverse,Number(b!==link.from_id));
+ const style={id,revision:link.revision,color:'#44b7b0',model:'orthogonal',dashed:true,arrows:'both',label:'Знайдено тут',reverse:false};assert.equal((await f.rpc('bob','set_evidence_link_style',style)).status,200);assert.equal((await f.rpc('alice','set_evidence_link_style',style)).status,409);
+ link=(await f.rpc('alice','get_tabletop_state')).data.evidence.links[0];assert.equal(link.label,'Знайдено тут');assert.equal(link.color,'#44b7b0');assert.equal(link.model,'orthogonal');assert.equal(link.dashed,1);assert.equal(link.arrows,'both');
+ for(const patch of [{color:'url(evil)'},{label:'x'.repeat(31)},{arrows:'evil'},{model:'other'},{dashed:1}])assert.equal((await f.rpc('alice','set_evidence_link_style',{...style,revision:link.revision,...patch})).status,400);
+ assert.equal((await f.rpc('outside','set_evidence_link_style',{...style,revision:link.revision})).status,403);assert.equal((await f.rpc('keeper','set_evidence_link_style',{...style,target_game:otherGame,revision:link.revision})).status,404);
+ await f.edit(card,{audience:'hidden'});assert.equal((await f.rpc('alice','get_tabletop_state')).data.evidence.links.length,0);assert.equal((await f.rpc('alice','set_evidence_link_style',{...style,revision:link.revision})).status,404);assert.equal((await f.rpc('keeper','remove_evidence_link',{id})).status,200);f.DB.db.close();
+});
+test('background reads and sector membership never reveal a hidden material or its image',async()=>{
+ const f=fixture(),card=(await f.create({title:'Secret',kind:'entry',audience:'hidden'})).card,secret=(await f.rpc('keeper','add_evidence_object',{...note,kind:'material',material_id:card.id})).data.id,sector=(await f.rpc('alice','add_evidence_object',{...note,kind:'sector',x:0,y:0,w:1,h:1})).data.id;await f.rpc('keeper','set_evidence_background',{id:secret,image:tiny,darkness:.5,mode:'background'});
+ assert.equal((await f.rpc('alice','get_evidence_background',{id:secret})).status,404);assert.equal((await f.rpc('alice','move_evidence_sector',{id:sector,dx:.2,dy:.2,members:[{id:sector,revision:1}]})).status,200);assert.equal(f.DB.db.prepare('SELECT x FROM evidence_objects WHERE id=?').get(secret).x,.1);f.DB.db.close();
+});
+test('edge routes stay on card borders and rebuild bezier, rounded orthogonal and straight paths without NaN',()=>{
+ const window={};vm.runInNewContext(readFileSync(new URL('../public/evidence-paths.js',import.meta.url),'utf8'),{window});const a={x:.1,y:.1,w:.2,h:.3},b={x:.7,y:.5,w:.3,h:.2};for(const model of ['bezier','orthogonal','straight']){const r=window.evidencePaths.route(a,b,model);assert.ok(Math.abs(r.start.x-.3)<1e-9);assert.equal(r.end.x,.7);assert.doesNotMatch(r.d,/NaN|Infinity/);assert.match(r.d,model==='bezier'?/C/:model==='orthogonal'?/Q/:/L/);assert.notEqual(window.evidencePaths.route({...a,x:.2},b,model).d,r.d);}const overlap=window.evidencePaths.route(a,a,'orthogonal');assert.doesNotMatch(overlap.d,/NaN|Infinity/);
+});
+
+test('an orthogonal label stays on its path when endpoints use perpendicular card edges',()=>{
+ const window={};vm.runInNewContext(readFileSync(new URL('../public/evidence-paths.js',import.meta.url),'utf8'),{window});const r=window.evidencePaths.route({x:0,y:0,w:.1,h:1},{x:.6,y:.8,w:1,h:.1},'orthogonal');assert.ok(r.center.x===r.end.x||r.center.y===r.start.y||r.center.x===r.start.x||r.center.y===r.end.y);
+});

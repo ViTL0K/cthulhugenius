@@ -32,7 +32,7 @@ async function participants(db,game){
 export async function tabletopRpc(ctx,name,args){
  const game=args.target_game,member=ctx.members.find(m=>m.game_id===game);if(!member)fail('Кімната недоступна.',403);
  const db=ctx.db,keeper=member.role==='keeper';await ensure(db);await ensureEvidence(db);const room=await table(db,game);
- if(['bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return evidenceRpc(ctx,name,args,room,keeper);
+ if(['set_evidence_background','get_evidence_background','move_evidence_sector','set_evidence_link_style','bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return evidenceRpc(ctx,name,args,room,keeper);
  if(name==='set_tabletop_background'){
   if(!keeper)fail('Сценами керує ведучий.',403);if(!await scene(db,game,args.scene_id))fail('Сцену не знайдено.',404);if(typeof args.image!=='string'||args.image.length>950000||args.image&&!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(args.image))fail('Перевір зображення фону.');
   await db.prepare('INSERT INTO tabletop_background(game_id,scene_id,image) VALUES(?,?,?) ON CONFLICT(game_id,scene_id) DO UPDATE SET image=excluded.image,revision=tabletop_background.revision+1').bind(game,args.scene_id,args.image).run();return {ok:true};

@@ -186,7 +186,7 @@ async function rpc(ctx,name,a,request,env){
     const result=await put(ctx,'game_character_sheets',{...row,players_visible:a.visible,updated_at:now()});await event(ctx,row.game_id,'character-sheet-access-updated');return {id:result.id,players_visible:result.players_visible};
   }
   const game=a.target_game;const m=access(ctx,game);
-  if(['get_tabletop_state','set_tabletop_background','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
+  if(['get_tabletop_state','set_tabletop_background','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','set_evidence_background','get_evidence_background','move_evidence_sector','set_evidence_link_style','bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
   if(name==='get_room_schedule')return (await raw(ctx,'room_schedule',game))[0]||null;
   if(name==='set_room_schedule'){
     access(ctx,game,true);const start=a.starts_at,tz=a.time_zone??'Europe/Kyiv';
