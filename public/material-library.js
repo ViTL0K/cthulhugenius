@@ -53,34 +53,7 @@
   async function action(control,fn){control.disabled=true;try{await fn();}catch(error){onError(error.message);status(error.message,true);}finally{control.disabled=false;}}
   function cover(card){if(card.kind==='text'&&!card.cover_thumb)return make('span',card.excerpt||'Текст','library-cover-text');if(card.cover_thumb){const image=make('img');image.src=card.cover_thumb;image.alt='';image.loading='lazy';image.draggable=false;return image;}return make('span',card.kind==='category'?'▤':'◇','library-cover-placeholder');}
   function header(){const head=make('div',undefined,'library-toolbar'),nav=make('nav',undefined,'library-crumbs');nav.setAttribute('aria-label','Навігація матеріалів');nav.append(button('Матеріали гри',()=>go(null)));for(const crumb of data?.crumbs||[]){nav.append(make('span','/'),button(crumb.title,()=>go(crumb.id)));}
-   if(detail){nav.append(make('span','/'),make('span',detail.title));}head.append(nav);const controls=make('div',undefined,'library-tools');if(onOpenMap){const map=button('Карта',onOpenMap,'btn room-map-button');map.setAttribute('aria-label','Карта кімнати');controls.append(map);}if(role==='keeper'){const add=button('+',()=>edit(null,parent?{kind:'entry'}:{}),'icon-btn');add.title='Додати матеріал';add.setAttribute('aria-label','Додати матеріал');const settings=button('⚙',()=>{detail=null;managing=!managing;render();},'icon-btn');settings.title='Налаштування вкладок';settings.setAttribute('aria-label','Налаштування матеріалів');settings.setAttribute('aria-pressed',String(managing));const importButton=button('Імпортувати JSON',importJson);controls.append(importButton,add,settings);}if(controls.children.length)head.append(controls);return head;
-  }
-  function importJson(){
-   if(role!=='keeper')return;
-   const scope=room,token=generation;
-   const picker=make('input');picker.type='file';picker.accept='.json,application/json';
-   picker.onchange=async()=>{
-    const file=picker.files[0];if(!file)return;
-    try{
-     if(file.size>1000000)throw Error('Обери JSON до 1 МБ.');
-     const packet=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
-     if(packet?.version!==1||packet.type!=='cth-materials'||!Array.isArray(packet.cards))throw Error('Обери файл матеріалів, а не нотаток.');
-     let count=0;const rows=[];
-     function visit(nodes,depth=0){if(!Array.isArray(nodes)||depth>8)throw Error('Некоректна вкладеність.');for(const node of nodes){if(++count>100||!node||typeof node.title!=='string'||typeof node.body!=='string'||!['category','entry'].includes(node.kind))throw Error('Некоректна картка.');rows.push({node,depth});if(node.children)visit(node.children,depth+1);}}
-     visit(packet.cards);if(!count)throw Error('Файл порожній.');
-     if(scope!==room||token!==generation||role!=='keeper')return;
-     const popup=make('dialog',undefined,'library-editor'),head=make('div',undefined,'library-editor-head');head.append(make('h3','Імпорт матеріалів'),button('×',()=>popup.close(),'icon-btn'));
-     popup.append(head,make('p','Карток: '+count+'. Усі нові картки будуть приховані від гравців. Уже імпортовані записи залишаться без змін.'));
-     for(const {node,depth}of rows){const item=make('details');item.style.marginLeft=depth*12+'px';item.append(make('summary',(node.kind==='category'?'▤ ':'◇ ')+node.title),make('p',node.body,'clue-note'));popup.append(item);}
-     const message=make('p');message.setAttribute('role','status');
-     let importing=false;const run=button('Імпортувати прихованими',async()=>{
-      if(importing||scope!==room||token!==generation||role!=='keeper'){if(!importing)popup.close();return;}
-      importing=true;run.disabled=true;message.textContent='Імпортуємо…';
-      try{const result=await api('/import-json',{method:'POST',body:JSON.stringify(packet)});if(scope!==room||token!==generation||role!=='keeper'){popup.close();return;}message.textContent='Додано: '+result.added+'. Пропущено: '+result.skipped+'.';run.remove();forget();detail=null;parent=null;page=0;category=null;version='';await refresh(true);}
-      catch(error){message.textContent=error.message+' Можна повторити імпорт: дублі не створяться.';run.disabled=false;}finally{importing=false;}
-     },'btn primary');popup.append(message,run);document.body.append(popup);dialog=popup;popup.addEventListener('close',()=>{popup.remove();if(dialog===popup)dialog=null;});popup.showModal();
-    }catch(error){onError(error.message);status(error.message,true);}
-   };picker.click();
+   if(detail){nav.append(make('span','/'),make('span',detail.title));}head.append(nav);const controls=make('div',undefined,'library-tools');if(onOpenMap){const map=button('Карта',onOpenMap,'btn room-map-button');map.setAttribute('aria-label','Карта кімнати');controls.append(map);}if(role==='keeper'){const add=button('+',()=>edit(null,parent?{kind:'entry'}:{}),'icon-btn');add.title='Додати матеріал';add.setAttribute('aria-label','Додати матеріал');const settings=button('⚙',()=>{detail=null;managing=!managing;render();},'icon-btn');settings.title='Налаштування вкладок';settings.setAttribute('aria-label','Налаштування матеріалів');settings.setAttribute('aria-pressed',String(managing));controls.append(add,settings);}if(controls.children.length)head.append(controls);return head;
   }
   function render(){root.replaceChildren(header());const notice=make('p','', 'library-status');notice.setAttribute('role','status');root.append(notice);const viewport=make('div',undefined,'library-scroll');root.append(viewport);
    if(!data){viewport.append(make('p','Завантажуємо матеріали…','library-empty'));return;}

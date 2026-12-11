@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111714">
-  <title>Поклик Ктулху — ігровий портал</title>
+  <title>Бюро досліджень — ігровий портал</title>
   <style>
     :root{--bg:#111714;--panel:#1b211c;--panel2:#222a23;--line:#3a4438;--ink:#eee8d9;--muted:#a7aa97;--gold:#c7a96b;--gold2:#e4cb92;--red:#b56253;--green:#8c9e77;--shadow:0 18px 50px #0006}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,"Times New Roman",serif;min-height:100vh}button,input,select,textarea{font:inherit}button{color:inherit;cursor:pointer}a{color:inherit}.app{min-height:100vh}.view{display:none;min-height:100vh}.view.active{display:block}.eyebrow{font:700 10px/1.3 system-ui,sans-serif;letter-spacing:.17em;text-transform:uppercase;color:var(--gold)}h1,h2,h3,p{margin-top:0}h1,h2,h3{font-weight:500}h1{font-size:clamp(32px,5vw,58px);line-height:1.04;letter-spacing:-.025em}h2{font-size:25px}h3{font-size:18px}.muted{color:var(--muted)}.small{font-size:12px}.serif{font-family:Georgia,"Times New Roman",serif}.mono{font:11px/1.4 ui-monospace,monospace;letter-spacing:.06em;color:var(--muted)}
@@ -290,10 +290,11 @@ body:has(#roomView.active){overflow:hidden}
 @media(max-width:599px){.material-thumb{grid-row:auto}.material-buttons{grid-column:1/-1}.material-row .btn{min-height:38px}}
 </style>
 <link rel="stylesheet" href="/portal-rules.css?v=51">
-<link rel="stylesheet" href="/tabletop.css?v=133">
+<link rel="stylesheet" href="/tabletop.css?v=134">
+<link rel="stylesheet" href="/bureau-dashboard.css?v=134">
 
 <link rel="stylesheet" href="/locale.css?v=78">
-<script src="/locale.js?v=133"></script>
+<script src="/locale.js?v=134"></script>
 <script src="/sheet-print-labels.js?v=122"></script>
 <script src="/localized-sheet.js?v=122"></script>
 <style>
@@ -338,28 +339,17 @@ body:has(#roomView.active){overflow:hidden}
   </section>
 
   <section id="portalView" class="view">
-    <div class="portal-shell">
-      <header class="topbar"><a class="brand-mini portal-home-brand" href="/migration/?workspace=1&amp;home=1"><div class="brand-mark">☼</div><strong>Поклик Ктулху</strong></a><div class="top-actions"><span id="portalUser" class="pill"></span><button class="icon-btn" data-action="settings" aria-label="Налаштування" data-ui-aria-label="Налаштування">⚙</button></div></header>
-      <section class="portal-content"><h1 class="eyebrow portal-heading"><span data-ui-text="Особистий ігровий портал">Особистий ігровий портал</span></h1><div id="portalQuotes" hidden>
-          <p id="portalQuoteText"></p>
-          <div class="quote-controls" id="portalQuoteControls" style="justify-content:center;margin-bottom:8px">
-            <button type="button" data-action="previous-quote" aria-label="Попередня цитата" data-ui-aria-label="Попередня цитата">←</button>
-            <button type="button" data-action="next-quote" aria-label="Наступна цитата" data-ui-aria-label="Наступна цитата">→</button>
-          </div>
-        </div>
-        <div class="room-center-card"><span id="portalRoomLabel" class="muted small">Пригода · номер кімнати</span><strong id="portalRoomCode">—</strong><button class="btn" id="portalOpenRoom" data-action="room" hidden><span data-ui-text="Відкрити ігрову кімнату →">Відкрити ігрову кімнату →</span></button><div id="portalJoinPanel" class="portal-join-panel" hidden><label for="portalJoinCode"><span data-ui-text="Код кімнати">Код кімнати</span></label><input id="portalJoinCode" maxlength="20" placeholder="Наприклад, CTH-A8DA" data-ui-placeholder="Наприклад, CTH-A8DA" autocomplete="off"><button class="btn primary" data-action="join-portal-room"><span data-ui-text="Приєднатися до гри">Приєднатися до гри</span></button></div></div>
-        <nav class="vtt-view-tabs" aria-label="Головне меню"><button class="btn" data-action="portal">Головна</button><button class="btn" data-action="games">Мої пригоди</button><button class="btn" data-action="rules">Правила гри</button><button class="btn" data-action="tabletop">Ігровий стіл</button></nav>
-        <div class="portal-grid">
-          <button class="portal-card" data-action="tabletop"><div class="card-icon">▧</div><h3>Ігровий стіл</h3><p>Мапи, персонажі, кубики та чати поточної пригоди.</p></button>
-          <button class="portal-card" data-action="games"><div class="card-icon">▤</div><h3><span data-ui-text="Мої пригоди">Мої пригоди</span></h3><p><span data-ui-text="Переглянути всі створені кімнати й відкрити потрібну.">Переглянути всі створені кімнати й відкрити потрібну.</span></p></button>
-          <button class="portal-card featured" data-action="rules"><div class="card-icon">⌘</div><h3><span data-ui-text="Правила гри">Правила гри</span></h3><p><span data-ui-text="Розділи правил і пам’ятки для гравців та ведучого.">Розділи правил і пам’ятки для гравців та ведучого.</span></p></button>
-          <button class="portal-card keeper-only" data-action="new-game"><div class="card-icon">＋</div><h3><span data-ui-text="Створити нову гру">Створити нову гру</span></h3><p><span data-ui-text="Додати пригоду й окрему ігрову кімнату.">Додати пригоду й окрему ігрову кімнату.</span></p></button>
-          <button class="portal-card" data-action="site-management">
-            <div class="card-icon" aria-hidden="true">⚙</div>
-            <h3 id="siteManagementTitle">Додаткові можливості</h3>
-            <p class="keeper-only"><span data-ui-text="Цитати й повідомлення про помилки.">Цитати й повідомлення про помилки.</span></p>
-            <p class="player-only"><span data-ui-text="Повідомити про помилку або запропонувати ідею.">Повідомити про помилку або запропонувати ідею.</span></p>
-          </button>
+    <div class="portal-shell bureau-shell">
+      <header class="topbar"><a class="brand-mini portal-home-brand" href="/migration/?workspace=1&amp;home=1"><span class="bureau-brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5M8 16l3-7 5-1-3 7z"/></svg></span><strong data-ui-text="БЮРО ДОСЛІДЖЕНЬ">БЮРО ДОСЛІДЖЕНЬ</strong></a><div class="top-actions"><span id="portalUser" class="pill"></span><button class="icon-btn" data-action="settings" aria-label="Налаштування" data-ui-aria-label="Налаштування">⚙</button></div></header>
+      <section class="portal-content bureau-content"><h1 class="bureau-sr-only" data-ui-text="БЮРО ДОСЛІДЖЕНЬ">БЮРО ДОСЛІДЖЕНЬ</h1>
+        <div hidden><div id="portalQuotes" hidden><p id="portalQuoteText"></p><div id="portalQuoteControls"><button data-action="previous-quote">←</button><button data-action="next-quote">→</button></div></div></div>
+        <section class="room-center-card bureau-command" aria-label="Поточна сесія"><div class="bureau-session"><span id="portalRoomLabel" class="bureau-eyebrow" data-ui-text="ПОТОЧНА СЕСІЯ • КОД КІМНАТИ">ПОТОЧНА СЕСІЯ • КОД КІМНАТИ</span><div class="bureau-session-line"><strong id="portalRoomCode">—</strong><button class="bureau-copy" data-action="copy-room-code" title="Скопіювати код кімнати" data-ui-title="Скопіювати код кімнати" aria-label="Скопіювати код кімнати" data-ui-aria-label="Скопіювати код кімнати">⧉</button><span id="portalScenario" class="bureau-badge"></span></div></div><button class="btn primary" id="portalOpenRoom" data-action="room" hidden><span data-ui-text="Відкрити ігрову кімнату →">Відкрити ігрову кімнату →</span></button><div id="portalJoinPanel" class="portal-join-panel" hidden><label for="portalJoinCode" data-ui-text="Код кімнати">Код кімнати</label><input id="portalJoinCode" maxlength="20" placeholder="Наприклад, CTH-A8DA" data-ui-placeholder="Наприклад, CTH-A8DA" autocomplete="off"><button class="btn" data-action="join-portal-room" data-ui-text="Приєднатися до гри">Приєднатися до гри</button></div></section>
+        <div class="portal-grid bureau-grid">
+          <button class="portal-card bureau-table" data-action="tabletop"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18M8 4v15m8-15v15M3 14h18M6 19v3m12-3v3"/></svg></span><h2 data-ui-text="Ігровий стіл">Ігровий стіл</h2><p data-ui-text="Робоче полотно, персонажі, кубики та чати поточної пригоди">Робоче полотно, персонажі, кубики та чати поточної пригоди</p><div class="bureau-preview" aria-hidden="true"><div class="preview-rail"><i></i><i></i><i></i><i></i></div><div class="preview-plan"><svg viewBox="0 0 400 260" fill="none" stroke="currentColor" stroke-width="2"><path d="M58 40h284v182H58zM58 112h284M164 40v72m92-72v72M202 112v110M58 168h144m62-56v110M82 40v-9h44v9m154 0v-9h34v9M58 189h-9v22h9M218 222v9h25v-9"/><path d="M171 112v20m15-20v20m16-20v20M264 151h78M282 151v20m8-20v20m8-20v20"/></svg><span class="preview-note"></span></div><div class="preview-log"><i></i><i></i><i></i><i></i></div><div class="preview-bottom"><i></i><span></span><span></span><span></span></div></div><span class="bureau-card-action" data-ui-text="Увійти до гри →">Увійти до гри →</span></button>
+          <button class="portal-card bureau-games" data-action="games"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 8h18"/></svg></span><h2 data-ui-text="Мої пригоди">Мої пригоди</h2><p data-ui-text="Переглянути всі створені кімнати й відкрити потрібну.">Переглянути всі створені кімнати й відкрити потрібну.</p><span class="bureau-badge" id="portalAdventureCount">0</span></button>
+          <button class="portal-card bureau-rules" data-action="rules"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5v16M12 5C9 2 5 2 2 4v15c3-2 7-2 10 2 3-4 7-4 10-2V4c-3-2-7-2-10 1z"/></svg></span><h2 data-ui-text="Правила гри">Правила гри</h2><p data-ui-text="Довідник правил і пам’ятка для гравців">Довідник правил і пам’ятка для гравців</p><span class="bureau-badge" data-ui-text="Система Call of Cthulhu">Система Call of Cthulhu</span></button>
+          <button class="portal-card bureau-create keeper-only" data-action="new-game"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg></span><h2 data-ui-text="Створити нову гру">Створити нову гру</h2><p data-ui-text="Додати пригоду й окрему ігрову кімнату.">Додати пригоду й окрему ігрову кімнату.</p><span class="bureau-card-action" data-ui-text="Створити сесію">Створити сесію</span></button>
+          <button class="portal-card bureau-manage" data-action="site-management"><span class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/></svg></span><h2 id="siteManagementTitle" data-ui-text="Керування сайтом">Керування сайтом</h2><p data-ui-text="Цитати, налаштування та звіти про помилки">Цитати, налаштування та звіти про помилки</p></button>
         </div>
       </section>
     </div>
@@ -399,13 +389,13 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 <script src="/portal-rules.js?v=129"></script>
 <script src="/portal-localization.js?v=115"></script>
 <script src="/check-random.js?v=126"></script>
-<script src="/evidence-board.js?v=133"></script>
-<script src="/tabletop.js?v=133"></script>
+<script src="/evidence-board.js?v=134"></script>
+<script src="/tabletop.js?v=134"></script>
 <script src="/room-feedback.js?v=126"></script>
 <script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=124"></script>
 
 <script src="/material-image-viewer.js?v=117"></script>
-<script src="/material-library.js?v=132"></script>
+<script src="/material-library.js?v=134"></script>
 <script src="/audio-timeline.js?v=108"></script>
 <script>
 (()=>{
@@ -795,17 +785,17 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(keeperRole)keeperRole.textContent=uiText('Ведучий');
   }
   function siteManagementTitle(){
-    return state.accountRole==='player'?uiText("Додаткові можливості"):uiText("Керування сайтом");
+    return uiText("Керування сайтом");
   }
   function siteManagementFooter(){
     return `<button class="btn" data-action="site-management">← ${siteManagementTitle()}</button><button class="btn" data-action="close-modal">${uiText("Закрити")}</button>`;
   }
   const portalRules=createPortalRules({modal,openModal,supabase,escape:esc});
   const tabletop=window.createTabletop({state,rpc:async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;},toast:message=>toast(message),translate:key=>uiText(key),avatar:member=>participantAvatar(member),openMaterials:()=>structuredMaterials.show(),openMaterial:id=>structuredMaterials.openOnTable(id),openSheet:member=>{if(!member){if(state.role==='keeper')editMemberSheets();else openPlayerSheet();}else if(state.role==='keeper')sheet(member.user_id,member.display_name,member.prepared_sheet_id||undefined);else if(member.user_id===state.userId)openPlayerSheet();else void viewParticipant(member.user_id);},roomSettings:()=>state.role==='keeper'?roomSettings():gameInfo(),addMaterial:()=>{tabletop.showMaterials();structuredMaterials.create();},upload:()=>$('#uploadInput').click()});
-  async function openTabletop(button){tabletop.setEnabled(true);if(!state.gameId){projects();return;}await openCurrentRoom(button);}
+  async function openTabletop(button){if(!state.gameId){tabletop.setEnabled(true);projects();return;}await openCurrentRoom(button,true);}
 
   function activeRoomKey(){return 'cth-active-room:'+state.userId}
-  function show(view){if(view!=='room')window.closeMaterialImage?.();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+view+'View').classList.add('active');window.scrollTo(0,0);if(view==='room'){tabletop.setEnabled(tabletop.isEnabled()||localStorage.getItem('cth-tabletop:'+state.userId)==='true');void roomSchedule.refresh(true);if(state.userId&&state.gameId)sessionStorage.setItem(activeRoomKey(),state.gameId);restoreChatDrafts();scrollChats();resumeRoom()}if(state.roomSub)void updatePresence(true)}
+  function show(view,tableMode=null){if(view!=='room')window.closeMaterialImage?.();$$('.view').forEach(v=>v.classList.remove('active'));$('#'+view+'View').classList.add('active');window.scrollTo(0,0);if(view==='room'){tabletop.setEnabled(tableMode===null?(tabletop.isEnabled()||localStorage.getItem('cth-tabletop:'+state.userId)==='true'):tableMode);void roomSchedule.refresh(true);if(state.userId&&state.gameId)sessionStorage.setItem(activeRoomKey(),state.gameId);restoreChatDrafts();scrollChats();resumeRoom()}if(state.roomSub)void updatePresence(true)}
   function toast(msg){const t=$('#toast');t.textContent=uiText(msg);t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
   function applyTheme(value){
     const selector=$('#entryThemeSelect');
@@ -872,7 +862,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     const status=modal.open&&$('#infoCopyStatus');
     if(status){status.textContent=uiText('Скопійовано!');setTimeout(()=>status.textContent='',2000)}else toast('Скопійовано!');
   }
-  function updateName(){const game=state.games.find(g=>g.id===state.gameId),isKeeper=state.accountRole==='admin'||state.accountRole==='keeper';$('#portalView').classList.toggle('keeper-view',isKeeper);$('#portalView').classList.toggle('admin-view',state.accountRole==='admin');$('#siteManagementTitle').textContent=siteManagementTitle();$('#portalUser').textContent=(state.accountRole==='admin'?uiText("Адміністратор"):isKeeper?uiText("Ведучий"):uiText("Гравець"))+' · '+(state.name||uiText("Гість"));$('#roomCodeLabel').textContent=game?.code||'—';$('#roomCodeLabel').parentElement.disabled=!game?.code;$('#portalRoomCode').textContent=game?.code||(isKeeper?uiText("Створи пригоду"):uiText("Ще не приєднано"));$('#portalRoomLabel').textContent=game?.title?uiText("Пригода · номер кімнати"):isKeeper?uiText("Створення пригоди"):uiText("Приєднання до пригоди");$('#portalOpenRoom').hidden=!game;$('#portalJoinPanel').hidden=isKeeper;$('#gameTitle').textContent=game?.title||uiText("Нова пригода");const cover=$('#roomCover'),fallback=$('#roomCoverFallback');if(cover){cover.src=game?.cover_data||'';cover.hidden=!game?.cover_data;fallback.hidden=!!game?.cover_data}layoutPortalGrid()}
+  function updateName(){const game=state.games.find(g=>g.id===state.gameId),isKeeper=state.accountRole==='admin'||state.accountRole==='keeper';$('#portalView').classList.toggle('keeper-view',isKeeper);$('#portalView').classList.toggle('admin-view',state.accountRole==='admin');$('#siteManagementTitle').textContent=siteManagementTitle();$('#portalUser').textContent=state.name||uiText('Гість');$('#roomCodeLabel').textContent=game?.code||'—';$('#roomCodeLabel').parentElement.disabled=!game?.code;const portalCopy=$('#portalView .bureau-copy');if(portalCopy)portalCopy.disabled=!game?.code;$('#portalRoomCode').textContent=game?.code||(isKeeper?uiText("Створи пригоду"):uiText("Ще не приєднано"));$('#portalRoomLabel').textContent=uiText('ПОТОЧНА СЕСІЯ • КОД КІМНАТИ');const scenario=$('#portalScenario');if(scenario)scenario.textContent=game?.title?uiText('Сценарій')+': '+game.title:uiText('Оберіть пригоду або приєднайтесь за кодом');const count=$('#portalAdventureCount');if(count){const n=state.games.length,form=new Intl.PluralRules(interfaceLanguage).select(n),words=interfaceLanguage==='en'?{one:'adventure',other:'adventures'}:interfaceLanguage==='ru'?{one:'приключение',few:'приключения',many:'приключений',other:'приключения'}:{one:'пригода',few:'пригоди',many:'пригод',other:'пригоди'};count.textContent=n+' '+(words[form]||words.other);}$('#portalOpenRoom').hidden=!game;$('#portalJoinPanel').hidden=isKeeper;$('#gameTitle').textContent=game?.title||uiText("Нова пригода");const cover=$('#roomCover'),fallback=$('#roomCoverFallback');if(cover){cover.src=game?.cover_data||'';cover.hidden=!game?.cover_data;fallback.hidden=!!game?.cover_data}layoutPortalGrid()}
   function demoNames(){if(state.cloud&&state.members.length)return state.members.filter(m=>m.role==='player').map(m=>m.display_name);let names=readJSON('cth-players',['Григорій','Артем','Олег']);if(state.role==='player'&&state.name&&!names.includes(state.name))names[0]=state.name;return [...new Set(names)]}
   const characterNameProjection='sheet_name:sheet->>Investigators_Name,legacy_name:sheet->>char_name';
   function rosterCharacterName(memberId){
@@ -1438,14 +1428,14 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(full)lastRoomCatchUp=Date.now();
     void refreshRoomFromDatabase(full);
   },3000);
-  async function openCurrentRoom(button){
+  async function openCurrentRoom(button,tableMode=false){
     const {gameId,userId}=state;
     if(!gameId){toast('Спершу приєднайся до пригоди в головному меню.');return}
     button.disabled=true;
     try{
       if(state.cloud&&(!state.roomSub||loadedRoomId!==gameId))await loadCloudRoom(gameId);
       if(gameId!==state.gameId||userId!==state.userId)return;
-      updateName();players();show('room');renderRoomRole();
+      updateName();players();show('room',tableMode);renderRoomRole();
     }catch(error){toast('Не вдалося відкрити кімнату: '+error.message)}
     finally{button.disabled=false}
   }
@@ -3070,7 +3060,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     select.replaceChildren(new Option(uiText(personal[1]),personal[0]),new Option(uiText('Показати всім'),'all'));
     if(mode==='all')select.value='all';
   }
-  function renderRoomRole(){if(state.role!=='keeper'&&$('#roomAnnouncementForm')&&modal.open)modal.close();for(const control of document.querySelectorAll('[data-action=show-room-announcement]'))control.hidden=state.role!=='keeper';const room=$('#roomView');room.classList.toggle('room-player',state.role==='player');$('#keeperRollPanel').hidden=state.role!=='keeper';$('#mySheetTab').hidden=state.role!=='player'||!state.gameId||!state.userId;$('#uploadInput').disabled=state.role==='player';renderRoomNavigation();localizeRollMode();$('#rollModeLabel').firstChild.textContent=state.role==='keeper'?'Видимість':'Видимість';renderScene()}
+  function renderRoomRole(){const notesControl=document.querySelector('.classic-room-tools [data-action=notes]');if(notesControl)notesControl.hidden=!canUseRoomNotes();if(state.role!=='keeper'&&$('#roomAnnouncementForm')&&modal.open)modal.close();for(const control of document.querySelectorAll('[data-action=show-room-announcement]'))control.hidden=state.role!=='keeper';const room=$('#roomView');room.classList.toggle('room-player',state.role==='player');$('#keeperRollPanel').hidden=state.role!=='keeper';$('#mySheetTab').hidden=state.role!=='player'||!state.gameId||!state.userId;$('#uploadInput').disabled=state.role==='player';renderRoomNavigation();localizeRollMode();$('#rollModeLabel').firstChild.textContent=state.role==='keeper'?'Видимість':'Видимість';renderScene()}
   function scrollChats(){
     const latest=()=>{for(const id of ['#publicLog','#privateLog']){const box=$(id);box.scrollTop=box.scrollHeight;}};
     requestAnimationFrame(()=>{latest();requestAnimationFrame(latest);});
@@ -3145,6 +3135,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
     if(view.closed)return false;
     return !card.archived||view.reopened===card.archived;
   }
+  $('#portalJoinCode').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void joinPortalRoom();}});
   $('#pastMaterials').onclick=()=>materialLibrary('past');
   function availableClue(clue){
     return clue.revealed&&(clue.targetUserId===state.userId||clue.targets?.includes('all'));
