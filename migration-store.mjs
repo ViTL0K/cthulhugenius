@@ -1,3 +1,5 @@
+import {handleWorlds} from './worlds.mjs';
+import {fileChunks,readChunkedFile} from './file-storage.mjs';
 import {databaseErrorCode,databaseRecovery,safeDatabaseDetail} from './database-errors.mjs';
 import { saveAccountName } from './account-profile.mjs';
 import { normalizeAudioCommand } from './room-audio-state.mjs';
@@ -289,9 +291,7 @@ async function fileApi(ctx,request,url) {
   }
   if(request.method==='GET'){
     if(!existing)fail('Файл не знайдено.',404);
-    const {results}=await ctx.db.prepare('SELECT bytes FROM migration_file_chunks WHERE path=? ORDER BY part').bind(path).all();
-    const parts=results.map(r=>new Uint8Array(r.bytes));const bytes=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.length;}
-    return new Response(bytes,{headers:{'Content-Type':existing.type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
+    return readChunkedFile(ctx.db,path,existing.type);
   }
   if(!/^[a-f0-9-]{36}\/[A-Za-z0-9_.-]+$/.test(path))fail('Некоректний шлях.');
   if(request.method==='DELETE'){
@@ -302,7 +302,7 @@ async function fileApi(ctx,request,url) {
   const bytes=await request.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>26214400)fail('Максимальний розмір файлу — 25 МБ.');
   const type=request.headers.get('Content-Type')||'application/octet-stream';
   if(!['application/pdf','image/png','image/jpeg','image/webp','image/gif','image/avif','image/heic','image/heif','image/bmp',...(sceneUpload?['text/plain','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']:[])].includes(type))fail('Дозволені зображення та PDF.');
-  const chunkStatements=[];for(let i=0;i<bytes.byteLength;i+=262144)chunkStatements.push(ctx.db.prepare('INSERT INTO migration_file_chunks(path,part,bytes) VALUES(?,?,?)').bind(path,i/262144,bytes.slice(i,i+262144)));
+  const chunkStatements=fileChunks(ctx.db,path,bytes);
   for(let i=0;i<chunkStatements.length;i+=20)await ctx.db.batch(chunkStatements.slice(i,i+20));
   await put(ctx,'files',{game_id:game,type,size:bytes.byteLength,created_at:now(),...(sceneUpload?{scene_id:url.searchParams.get('scene'),name:(url.searchParams.get('name')||'Файл').slice(0,200),uploaded_by:ctx.user.id}:{})},path);return json({data:{path}});
 }
@@ -439,6 +439,7 @@ export async function handleMigration(request,env){
       return json({quotes:results.map(r=>JSON.parse(r.data)).map(r=>({id:r.id,text:r.quote_text,author:r.author||'',date:r.quote_date||''}))});
     }
     const ctx=await context(request,env);
+    if(url.pathname==='/api/migration/worlds'||url.pathname.startsWith('/api/migration/worlds/'))return await handleWorlds(request,ctx,url);
     if(url.pathname.startsWith('/api/migration/library/'))return await handleMaterialLibrary(request,ctx,url);
     if(url.pathname.startsWith('/api/migration/admin/'))return await adminApi(ctx,request,url,env);
     if(url.pathname==='/api/migration/files')return await fileApi(ctx,request,url);

@@ -253,3 +253,9 @@ The Add card form accepts images or PDF/Word/text documents. Scene uploads (up t
 - The command strip adds a room (Keeper creation / player joining). Enter Game fetches the current membership list and offers only nonarchived games. Adventure owners can edit details, archive and restore; archived rooms preserve their content and existing member access, but reject new joins. Archive state uses an additive D1 table and is checked server-side.
 - Invitation links prefill a short room code and retain it across the existing Google OAuth redirect in tab-scoped storage (six-hour expiry). Code/name fields allow one-step joining; supplied names are validated and stored per room without changing a Keeper role/name. Invitations are copied locally, never sent automatically.
 - Room settings link directly to the existing tabletop background editor. Live forced refresh waits until evidence dragging ends, preserving the drag revision instead of replacing objects mid-gesture. Existing palette/font/material/link/sector features are retained.
+
+### Release 141 — independent world foundation
+
+Worlds and versioned places exist independently of adventures, rooms and VTT scenes. Ownership, game links, optional map/gallery assets, original material references, database-level cycle/world guards and source-room ACLs are implemented in the existing Worker/D1 stack. A small “Мої світи” editor is available from adventure management and the administrator content section; the current portal layout is retained.
+
+See [the implementation audit, schema, API, limits and next-stage boundaries](docs/WORLD_FOUNDATION.md). Migration is additive and initializes on the first authenticated world API request. No external services, sample worlds or atlas hotspots are provisioned.
