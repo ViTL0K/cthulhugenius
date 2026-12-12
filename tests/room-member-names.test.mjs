@@ -6,7 +6,7 @@ import {parseHTML} from 'linkedom';
 const source=readFileSync(new URL('../public/migration/index.html',import.meta.url),'utf8');
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 test('roster preserves saved room names over stale scene names on entry and refresh',()=>{
- const {document}=parseHTML('<div id="playersList"></div><div id="playerCount"></div><div id="noteCount"></div>');
+ const {document}=parseHTML('<div><div class="avatar"></div><div id="keeperName"></div><i id="keeperStatus"></i></div><div id="playersList"></div><div id="playerCount"></div><div id="noteCount"></div>');
  const state={cloud:true,gameId:'room',name:'Ведучий',members:[{user_id:'p',role:'player',display_name:'Андрій'}],notes:[],scenes:[{participants:{p:{name:'Surdmaure'}}}]};
  const ctx=vm.createContext({state,document,$:s=>document.querySelector(s),esc,roomSchedule:{refresh(){}},roomExtras:{refreshProfiles(){}},refreshSheetAvatars(){},onlineIds:()=>new Set(),participantAvatar:()=>'',rosterCharacterLabel:()=>'<small>Едвард Уитмор</small>',renderRecipient(){},renderRoomRole(){},renderRollHistory(){},readJSON:()=>({})});
  const start=source.indexOf('function players(){');vm.runInContext(source.slice(start,source.indexOf('\n',start)),ctx);
