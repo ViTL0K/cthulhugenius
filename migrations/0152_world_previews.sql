@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS world_place_previews(world_id TEXT NOT NULL,place_id TEXT PRIMARY KEY,asset_id TEXT NOT NULL REFERENCES atlas_assets(id),updated_at TEXT NOT NULL,FOREIGN KEY(world_id,place_id) REFERENCES world_places(world_id,id) ON DELETE CASCADE);

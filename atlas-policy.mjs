@@ -8,7 +8,7 @@ export async function policy(ctx,access){
  const task=(async()=>{
   const db=ctx.db,w=access.world.id;
   const [places,grants,materials]=await db.batch([
-   db.prepare('SELECT p.id,p.parent_id,p.status,p.visibility,COALESCE(a.archived,0) AS archived FROM world_places p LEFT JOIN world_place_archives a ON a.place_id=p.id WHERE p.world_id=?').bind(w),
+   db.prepare('SELECT p.id,p.parent_id,p.type,p.status,p.visibility,COALESCE(a.archived,0) AS archived FROM world_places p LEFT JOIN world_place_archives a ON a.place_id=p.id WHERE p.world_id=?').bind(w),
    db.prepare("SELECT entity_type,entity_id,game_id,subject_user_id,mask FROM atlas_grants WHERE world_id=? AND (game_id IS NULL OR game_id=?) AND (subject_user_id='' OR subject_user_id=?)").bind(w,access.game||'',ctx.user.id),
    db.prepare('SELECT id,parent_id,audience,targets FROM world_library_cards WHERE world_id=?').bind(w)
   ]);

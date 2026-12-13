@@ -10,7 +10,7 @@ function screen(options={}){
  const snapshot={scene:{id:'room-map',title:'Map',image:'',revision:'initial'},scenes:[{id:'room-map',title:'Map',revision:'initial'}],tokens:[],participants:state.members.map(member=>({...member,character_name:member.role==='player'?'Detective':'',hp:0,max_hp:12,sanity:47})),canEdit:false};
  let responder=()=>structuredClone(snapshot);
  const context=vm.createContext({window,document,localStorage:{getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)},AbortController,URLSearchParams,fetch:async()=>Response.json({world:null}),clearTimeout(){},Event:window.Event,setInterval:fn=>{timers.push(fn);return timers.length;},clearInterval(){},setTimeout:()=>1,requestAnimationFrame:fn=>fn(),confirm:()=>true});
- if(options.worldWorkspace)vm.runInContext(read('public/world-workspace.js'),context);vm.runInContext(read('public/tabletop.js'),context);if(options.evidenceFactory)window.createEvidenceBoard=options.evidenceFactory;
+ if(options.worldWorkspace){vm.runInContext(read('public/atlas-interactions.js'),context);vm.runInContext(read('public/world-workspace.js'),context);}vm.runInContext(read('public/tabletop.js'),context);if(options.evidenceFactory)window.createEvidenceBoard=options.evidenceFactory;
  const table=window.createTabletop({state,rpc:async(name,args)=>{calls.push({name,args});return responder();},toast:error=>errors.push(error),avatar:()=>'<span>A</span>',openMaterials:()=>actions.push('materials'),openSheet:()=>actions.push('sheets'),roomSettings:()=>actions.push('settings'),createHero:async()=>actions.push('new-hero'),openRules:()=>actions.push('rules')});
  return {document,window,state,snapshot,table,calls,timers,errors,actions,storage:data,setResponse:fn=>responder=fn};
 }

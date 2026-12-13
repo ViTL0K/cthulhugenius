@@ -1,0 +1,10 @@
+import {policy,CAP} from './atlas-policy.mjs';
+import {assetDTO} from './atlas-assets.mjs';
+import {fail,json,id} from './atlas-core.mjs';
+export const previewDDL=[`CREATE TABLE IF NOT EXISTS world_place_previews(world_id TEXT NOT NULL,place_id TEXT PRIMARY KEY,asset_id TEXT NOT NULL REFERENCES atlas_assets(id),updated_at TEXT NOT NULL,FOREIGN KEY(world_id,place_id) REFERENCES world_places(world_id,id) ON DELETE CASCADE)`];
+const pending=new WeakMap();export function ensurePreviews(db){if(!pending.has(db))pending.set(db,db.batch(previewDDL.map(sql=>db.prepare(sql))).catch(e=>{pending.delete(db);throw e;}));return pending.get(db);}
+export async function previewAsset(ctx,access,placeId,mask){if(!(mask&CAP.marker)||!(mask&CAP.name)||!(mask&CAP.description))return null;const row=await ctx.db.prepare("SELECT a.* FROM world_place_previews p JOIN atlas_assets a ON a.id=p.asset_id WHERE p.place_id=? AND p.world_id=? AND a.world_id=p.world_id AND a.state='ready'").bind(placeId,access.world.id).first();if(!row)return null;const dto=assetDTO(row,access.game,false);delete dto.name;dto.url+=(dto.url.includes('?')?'&':'?')+'v='+encodeURIComponent(row.manifest_hash||row.id);return dto;}
+export async function placePreview(ctx,access,place,url){
+ if(!place)fail('Передперегляд недоступний.',404);
+ const mapId=id(url.searchParams.get('map_id')),objectId=id(url.searchParams.get('object_id')),map=await ctx.db.prepare('SELECT * FROM atlas_maps WHERE id=? AND world_id=?').bind(mapId,access.world.id).first(),object=await ctx.db.prepare('SELECT * FROM atlas_objects WHERE id=? AND map_id=? AND world_id=? AND deleted=0').bind(objectId,mapId,access.world.id).first();if(!map||!object||object.place_id!==place.id)fail('Передперегляд недоступний.',404);const p=await policy(ctx,access),mask=p.object(object,map,null)&p.place(place.id);if(!(mask&CAP.marker))fail('Передперегляд недоступний.',404);const image=await previewAsset(ctx,access,place.id,mask);return json({preview:{id:place.id,...(mask&CAP.name?{title:place.title}:{}),image,version:place.revision+':'+(image?.id||'')+':'+mask}});
+}
