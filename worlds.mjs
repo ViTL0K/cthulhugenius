@@ -1,3 +1,4 @@
+import {ensureContinuity} from './world-continuity-schema.mjs';
 import {ensureAtlas} from './atlas-schema.mjs';
 import {handleAtlas} from './atlas.mjs';
 import {policy,CAP,placeProjection,decodeCaps} from './atlas-policy.mjs';
@@ -43,7 +44,7 @@ function worldDTO(world,owner){const out={...world};out.archived=!!out.archived;
 function fileDTO(file,game=null){const {path,sha256,...out}=file;out.url='/api/migration/worlds/'+file.world_id+'/files/'+file.id+(game?'?game_id='+encodeURIComponent(game):'');return out;}
 
 async function materialLinks(ctx,access,place){
- const rows=(await ctx.db.prepare('SELECT c.id,c.game_id,c.title,c.body,c.audience,c.targets,c.parent_id FROM world_place_materials l JOIN room_material_cards c ON c.id=l.card_id WHERE l.place_id=? ORDER BY l.sort_order,c.id').bind(place.id).all()).results;
+ const rows=(await ctx.db.prepare('SELECT c.id,c.game_id,c.title,substr(c.body,1,180) AS body,c.audience,c.targets,c.parent_id FROM world_place_materials l JOIN room_material_cards c ON c.id=l.card_id WHERE l.place_id=? ORDER BY l.sort_order,c.id').bind(place.id).all()).results;
  const result=[],maps=new Map();
  for(const row of rows){
   const membership=ctx.members.find(m=>m.game_id===row.game_id);if(!membership||!access.owner&&row.game_id!==access.game)continue;
@@ -61,11 +62,12 @@ async function currentMap(ctx,access,placeId,legacyFileId,mask){
 async function detail(ctx,access,place){
  await visiblePlace(ctx.db,access,place,ctx);const p=await policy(ctx,access),mask=p.place(place.id);
  const images=mask&CAP.description?(await ctx.db.prepare('SELECT f.* FROM world_place_images l JOIN world_files f ON f.id=l.file_id WHERE l.place_id=? ORDER BY l.sort_order,f.id').bind(place.id).all()).results:[];
+ const extraImages=mask&CAP.description?(await ctx.db.prepare('SELECT a.* FROM world_place_asset_images g JOIN atlas_assets a ON a.id=g.asset_id WHERE g.place_id=? ORDER BY g.sort_order,a.id').bind(place.id).all()).results:[];
  const {write_token,...fields}=await placeProjection(ctx,access,place),maps=await currentMap(ctx,access,place.id,place.map_file_id,mask);
  const materials=mask&CAP.material?await materialLinks(ctx,access,place):[];
- if(mask&CAP.material){const docs=(await ctx.db.prepare('SELECT c.id,c.title,c.body FROM world_place_documents d JOIN world_library_cards c ON c.id=d.material_id WHERE d.place_id=? ORDER BY d.sort_order,c.id').bind(place.id).all()).results;for(const doc of docs){const m=p.material(doc.id);if(m&CAP.material)materials.push({id:doc.id,scope:'world',...(m&CAP.name?{title:doc.title}:{}),excerpt:doc.body.slice(0,180),url:'/api/migration/worlds/'+access.world.id+'/library/cards/'+doc.id+(access.game?'?game_id='+access.game:'')});}}
+ if(mask&CAP.material){const docs=(await ctx.db.prepare('SELECT c.id,c.title,substr(c.body,1,180) AS body FROM world_place_documents d JOIN world_library_cards c ON c.id=d.material_id WHERE d.place_id=? ORDER BY d.sort_order,c.id').bind(place.id).all()).results;for(const doc of docs){const m=p.material(doc.id);if(m&CAP.material)materials.push({id:doc.id,scope:'world',...(m&CAP.name?{title:doc.title}:{}),excerpt:doc.body.slice(0,180),url:'/api/migration/worlds/'+access.world.id+'/library/cards/'+doc.id+(access.game?'?game_id='+access.game:'')});}}
  if(!access.owner){if(!maps.map)delete fields.map_file_id;else fields.map_file_id=maps.map.id;}
- return {...fields,...maps,images:images.map(file=>{const dto=fileDTO(file,access.game);if(!(mask&CAP.name))delete dto.name;return dto;}),materials};
+ return {...fields,archived:!!(await ctx.db.prepare('SELECT archived FROM world_place_archives WHERE place_id=?').bind(place.id).first())?.archived,...maps,images:[...extraImages.map(file=>({id:file.id,width:file.width,height:file.height,url:'/api/migration/worlds/'+access.world.id+'/atlas/assets/'+file.id+(access.game?'?game_id='+access.game:''),...(mask&CAP.name?{name:file.name}:{})})),...images.map(file=>{const dto=fileDTO(file,access.game);if(!(mask&CAP.name))delete dto.name;return dto;})],materials};
 }
 async function publicWorld(ctx,access){if(access.owner)return worldDTO(access.world,true);const p=await policy(ctx,access),result={id:access.world.id,capabilities:decodeCaps(p.root)};if(p.root&CAP.name)result.title=access.world.title;if(p.root&CAP.description){result.summary=access.world.summary;result.era=access.world.era;}return result;}
 
@@ -132,8 +134,8 @@ async function assetAccess(db,access,fileId,ctx){
  }return file;
 }
 
-export async function handleWorlds(request,ctx,url){
- await ensureMaterialLibrary(ctx.db);await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);
+async function handleWorldsInner(request,ctx,url){
+ await ensureMaterialLibrary(ctx.db);await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureContinuity(ctx.db);
  try{
   const parts=url.pathname.slice('/api/migration/worlds'.length).split('/').filter(Boolean),db=ctx.db;
   if(!parts.length){
@@ -175,15 +177,18 @@ export async function handleWorlds(request,ctx,url){
   if(parts[1]==='places'){
    if(parts.length===2&&request.method==='GET'){
     const page=pageNumber(url),parent=url.searchParams.get('parent_id'),all=access.owner&&url.searchParams.get('all')==='1';if(parent)await visiblePlace(db,access,await placeRow(db,worldId,parent),ctx);
-    const cols='p.id,p.world_id,p.parent_id,p.type,p.title,p.summary,p.atmosphere,p.map_file_id,p.sort_order,p.status,p.visibility,p.revision,p.created_at,p.updated_at';
+    const cols='p.id,p.world_id,p.parent_id,p.type,p.title,p.summary,p.atmosphere,p.map_file_id,p.sort_order,p.status,p.visibility,p.revision,p.created_at,p.updated_at,COALESCE((SELECT archived FROM world_place_archives a WHERE a.place_id=p.id),0) AS archived';
     const query=(url.searchParams.get('q')||'').toLocaleLowerCase().slice(0,150),p=await policy(ctx,access);
-    const rows=(await db.prepare('SELECT * FROM world_places WHERE world_id=? '+(all?'':'AND parent_id IS ? ')+'ORDER BY sort_order,title,id LIMIT 5000').bind(worldId,...(all?[]:[parent||null])).all()).results,visible=[];
+    const rows=(await db.prepare('SELECT '+cols+' FROM world_places p WHERE world_id=? '+(all?'':'AND parent_id IS ? ')+'ORDER BY sort_order,title,id LIMIT 5000').bind(worldId,...(all?[]:[parent||null])).all()).results,visible=[];
     for(const row of rows){const mask=p.place(row.id);if(!(mask&CAP.marker))continue;const projected=await placeProjection(ctx,access,row);delete projected.description;delete projected.write_token;if(query&&!((projected.title||'')+' '+(projected.summary||'')).toLocaleLowerCase().includes(query))continue;visible.push(projected);}
     return json({places:visible.slice(page*100,page*100+100),hasMore:visible.length>(page+1)*100,page,version:access.world.revision});
    }
    if(parts.length===2&&request.method==='POST')return await savePlace(ctx,access,request);
    if(parts.length===3&&request.method==='GET')return json({place:await detail(ctx,access,await placeRow(db,worldId,parts[2]))});
    if(parts.length===3&&request.method==='PUT')return await savePlace(ctx,access,request,parts[2]);
+   if(parts.length===4&&parts[3]==='archive'&&request.method==='POST'){
+    writable(access);const a=await body(request);keys(a,['revision','archived']);if(typeof a.archived!=='boolean')fail('Некоректний стан архіву.');const key=id(parts[2]),stamp=now(),expected=revision(a.revision),token=crypto.randomUUID();const result=await db.batch([db.prepare('UPDATE world_places SET revision=revision+1,updated_at=?,write_token=? WHERE world_id=? AND id=? AND revision=?').bind(stamp,token,worldId,key,expected),db.prepare('INSERT INTO world_place_archives(world_id,place_id,archived,updated_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM world_places WHERE id=? AND write_token=?) ON CONFLICT(place_id) DO UPDATE SET archived=excluded.archived,updated_at=excluded.updated_at').bind(worldId,key,Number(a.archived),stamp,key,token),db.prepare('UPDATE worlds SET revision=revision+1,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM world_places WHERE id=? AND write_token=?)').bind(stamp,worldId,key,token)]);changed(result[0]);return json({ok:true,revision:expected+1});
+   }
    fail('Метод недоступний.',405);
   }
   if(parts[1]==='files'){
@@ -203,4 +208,12 @@ export async function handleWorlds(request,ctx,url){
   if(/UNIQUE constraint/.test(diagnostic))fail('Запис уже існує. Онови список.',409);
   throw error;
  }
+}
+
+// Revalidate metadata only after the complete authorization path. Never cache secrets or binary bodies here.
+export async function handleWorlds(request,ctx,url){
+ const response=await handleWorldsInner(request,ctx,url);
+ if(request.method!=='GET'||response.status!==200||!/\/worlds(?:\/[a-f0-9-]+)?(?:\/places(?:\/[a-f0-9-]+)?|\/atlas\/(?:maps(?:\/[a-f0-9-]+)?|routes))?$/.test(url.pathname))return response;
+ const bytes=await response.clone().arrayBuffer();if(bytes.byteLength>262144)return response;
+ const tag='"'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')+'"',headers=new Headers(response.headers);headers.set('ETag',tag);headers.set('Cache-Control','private, no-cache');headers.set('Vary','Cookie');if(request.headers.get('If-None-Match')===tag)return new Response(null,{status:304,headers});return new Response(response.body,{status:response.status,headers});
 }

@@ -38,6 +38,6 @@ test('landing cards have single destinations and room actions remain available i
 
 
 test('leaving the room invalidates pending reads and removes room channels once',()=>{
- const removed=[],ctx=vm.createContext({roomLoadOrder:1,roomLoadTask:{gameId:'room'},loadedRoomId:'room',roomRealtimeReady:true,boardReadOrder:1,boardRefreshTimer:7,clearTimeout(){},state:{roomSub:{id:'room'},preparedSheetSub:null,markerChannel:null},supabase:{removeChannel:channel=>removed.push(channel.id)},pauseRoomAudio(){}});
- vm.runInContext(source.slice(source.indexOf('  function suspendRoom('),source.indexOf('  function resumeRoom(')),ctx);vm.runInContext('suspendRoom();suspendRoom()',ctx);assert.deepEqual(removed,['room']);assert.equal(ctx.roomLoadOrder,3);assert.equal(ctx.state.roomSub,null);assert.equal(ctx.loadedRoomId,'');assert.equal(ctx.roomLoadTask,null);
+ let suspended=0;const removed=[],ctx=vm.createContext({tabletop:{suspendWorld:()=>suspended++},roomLoadOrder:1,roomLoadTask:{gameId:'room'},loadedRoomId:'room',roomRealtimeReady:true,boardReadOrder:1,boardRefreshTimer:7,clearTimeout(){},state:{roomSub:{id:'room'},preparedSheetSub:null,markerChannel:null},supabase:{removeChannel:channel=>removed.push(channel.id)},pauseRoomAudio(){}});
+ vm.runInContext(source.slice(source.indexOf('  function suspendRoom('),source.indexOf('  function resumeRoom(')),ctx);vm.runInContext('suspendRoom();suspendRoom()',ctx);assert.deepEqual(removed,['room']);assert.equal(suspended,2);assert.equal(ctx.roomLoadOrder,3);assert.equal(ctx.state.roomSub,null);assert.equal(ctx.loadedRoomId,'');assert.equal(ctx.roomLoadTask,null);
 });

@@ -1,0 +1,283 @@
+{
+  "format": "poklik-world",
+  "version": 1,
+  "scope": "public-content",
+  "complete": false,
+  "requires_resources": true,
+  "exported_at": "2026-12-13T00:37:15.731Z",
+  "world": {
+    "id": "bd636b0e-99fc-4ff7-93bb-9b0eff8ddc3d",
+    "title": "Технічний світ",
+    "summary": "Мінімальний набір для перевірки архітектури. Без сюжету.",
+    "era": ""
+  },
+  "data": {
+    "places": [
+      {
+        "id": "617a8b2f-9a6d-4a2e-8124-5f9c74733c6d",
+        "parent_id": null,
+        "type": "country",
+        "title": "Країна",
+        "summary": "",
+        "description": "",
+        "atmosphere": "",
+        "sort_order": 0,
+        "status": "ready",
+        "visibility": "public",
+        "revision": 1,
+        "created_at": "2026-12-13T00:37:15.682Z",
+        "updated_at": "2026-12-13T00:37:15.682Z"
+      },
+      {
+        "id": "27510f4a-6661-4c5c-9612-b1641346ee2e",
+        "parent_id": "617a8b2f-9a6d-4a2e-8124-5f9c74733c6d",
+        "type": "city",
+        "title": "Місто А",
+        "summary": "",
+        "description": "",
+        "atmosphere": "",
+        "sort_order": 0,
+        "status": "ready",
+        "visibility": "public",
+        "revision": 1,
+        "created_at": "2026-12-13T00:37:15.684Z",
+        "updated_at": "2026-12-13T00:37:15.684Z"
+      },
+      {
+        "id": "a2fce5f7-b7c3-4170-a936-2bcc286b9161",
+        "parent_id": "617a8b2f-9a6d-4a2e-8124-5f9c74733c6d",
+        "type": "city",
+        "title": "Місто Б",
+        "summary": "",
+        "description": "",
+        "atmosphere": "",
+        "sort_order": 0,
+        "status": "ready",
+        "visibility": "hidden",
+        "revision": 1,
+        "created_at": "2026-12-13T00:37:15.686Z",
+        "updated_at": "2026-12-13T00:37:15.686Z"
+      },
+      {
+        "id": "8caec4fc-3540-4e3e-908c-0e74cf3f8b0e",
+        "parent_id": "27510f4a-6661-4c5c-9612-b1641346ee2e",
+        "type": "location",
+        "title": "Бібліотека",
+        "summary": "",
+        "description": "",
+        "atmosphere": "",
+        "sort_order": 0,
+        "status": "ready",
+        "visibility": "public",
+        "revision": 1,
+        "created_at": "2026-12-13T00:37:15.687Z",
+        "updated_at": "2026-12-13T00:37:15.687Z"
+      },
+      {
+        "id": "ef36488a-d34d-4674-8188-89ac9f4b6af5",
+        "parent_id": "27510f4a-6661-4c5c-9612-b1641346ee2e",
+        "type": "location",
+        "title": "Парк",
+        "summary": "",
+        "description": "",
+        "atmosphere": "",
+        "sort_order": 0,
+        "status": "ready",
+        "visibility": "public",
+        "revision": 1,
+        "created_at": "2026-12-13T00:37:15.688Z",
+        "updated_at": "2026-12-13T00:37:15.688Z"
+      },
+      {
+        "id": "dc76ff5c-c280-44bd-b3a6-a73641f9fcc9",
+        "parent_id": "a2fce5f7-b7c3-4170-a936-2bcc286b9161",
+        "type": "location",
+        "title": "Вокзал",
+        "summary": "",
+        "description": "",
+        "atmosphere": "",
+        "sort_order": 0,
+        "status": "ready",
+        "visibility": "hidden",
+        "revision": 1,
+        "created_at": "2026-12-13T00:37:15.690Z",
+        "updated_at": "2026-12-13T00:37:15.690Z"
+      }
+    ],
+    "maps": [
+      {
+        "id": "c63b5589-f501-44a9-846e-3b7f96188d21",
+        "place_id": "27510f4a-6661-4c5c-9612-b1641346ee2e",
+        "title": "Карта",
+        "current_version_id": "af8d2bea-9a82-435a-acc6-4dc84c935fef",
+        "revision": 2,
+        "needs_review": 0,
+        "created_at": "2026-12-13T00:37:15.724Z",
+        "updated_at": "2026-12-13T00:37:15.724Z"
+      }
+    ],
+    "versions": [
+      {
+        "id": "af8d2bea-9a82-435a-acc6-4dc84c935fef",
+        "map_id": "c63b5589-f501-44a9-846e-3b7f96188d21",
+        "image_version": 1,
+        "source_id": "0fc77d56-b2b9-448f-884b-aa5798858f82",
+        "preview_id": null,
+        "tile_size": 512,
+        "tile_levels": "[]",
+        "tiles_revision": 0,
+        "created_at": "2026-12-13T00:37:15.724Z"
+      }
+    ],
+    "objects": [
+      {
+        "id": "d5b0164d-68d4-48ad-b004-1394a28accc6",
+        "map_id": "c63b5589-f501-44a9-846e-3b7f96188d21",
+        "coordinate_version_id": "af8d2bea-9a82-435a-acc6-4dc84c935fef",
+        "kind": "marker",
+        "geometry": "[0.3,0.4]",
+        "label": "Бібліотека",
+        "place_id": "8caec4fc-3540-4e3e-908c-0e74cf3f8b0e",
+        "material_id": null,
+        "route_id": null,
+        "layer": 0,
+        "display": "{\"color\":\"#c6a87c\",\"opacity\":1,\"min_zoom\":0.05,\"max_zoom\":64,\"icon\":\"dot\",\"show_label\":true}",
+        "visibility": "public",
+        "revision": 1,
+        "deleted": 0,
+        "created_at": "2026-12-13T00:37:15.726Z",
+        "updated_at": "2026-12-13T00:37:15.726Z"
+      }
+    ],
+    "routes": [
+      {
+        "id": "e0408532-3bdc-46ce-8df0-5f18a8f72873",
+        "from_id": "27510f4a-6661-4c5c-9612-b1641346ee2e",
+        "to_id": "a2fce5f7-b7c3-4170-a936-2bcc286b9161",
+        "transport": "Потяг",
+        "title": "Технічний маршрут",
+        "description": "",
+        "price_minor": 1250,
+        "currency": "USD",
+        "duration_minutes": 75,
+        "direction": "both",
+        "schedule": "",
+        "available": 1,
+        "visibility": "public",
+        "notes": "",
+        "revision": 1,
+        "created_at": "2026-12-13T00:37:15.729Z",
+        "updated_at": "2026-12-13T00:37:15.729Z"
+      }
+    ],
+    "materials": [
+      {
+        "id": "fe761e7f-2d79-4285-9106-3a76fe53ec09",
+        "parent_id": null,
+        "kind": "entry",
+        "title": "Перевірочний матеріал",
+        "body": "Спільний матеріал. Його редагування має бути видно в обох прив’язаних пригодах.",
+        "cover_source": "",
+        "cover_thumb": "",
+        "crop": "{\"zoom\":1,\"x\":0.5,\"y\":0.5}",
+        "image": "",
+        "file_path": "",
+        "file_type": "",
+        "audience": "all",
+        "targets": "[]",
+        "sort_order": 0,
+        "revision": 2,
+        "created_at": "2026-12-13T00:37:15.727Z",
+        "updated_at": "2026-12-13T00:37:15.729Z",
+        "blocks": [],
+        "category": "",
+        "material_type": "entry"
+      }
+    ],
+    "place_materials": [
+      {
+        "place_id": "8caec4fc-3540-4e3e-908c-0e74cf3f8b0e",
+        "material_id": "fe761e7f-2d79-4285-9106-3a76fe53ec09",
+        "sort_order": 0
+      },
+      {
+        "place_id": "ef36488a-d34d-4674-8188-89ac9f4b6af5",
+        "material_id": "fe761e7f-2d79-4285-9106-3a76fe53ec09",
+        "sort_order": 1
+      }
+    ],
+    "gallery": [],
+    "tiles": [],
+    "archives": [],
+    "grants": [
+      {
+        "id": "6d56535a-f6f8-4903-a8d7-9e3608845cce",
+        "entity_type": "place",
+        "entity_id": "a2fce5f7-b7c3-4170-a936-2bcc286b9161",
+        "game_id": "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",
+        "subject_user_id": "",
+        "mask": 31,
+        "revision": 1,
+        "updated_at": "2026-12-13T00:37:15.692Z"
+      },
+      {
+        "id": "7f4a7509-d6f1-40c5-bc76-7bf2db138543",
+        "entity_type": "place",
+        "entity_id": "dc76ff5c-c280-44bd-b3a6-a73641f9fcc9",
+        "game_id": "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",
+        "subject_user_id": "",
+        "mask": 31,
+        "revision": 1,
+        "updated_at": "2026-12-13T00:37:15.693Z"
+      }
+    ],
+    "exploration": [],
+    "material_adventures": [
+      {
+        "material_id": "fe761e7f-2d79-4285-9106-3a76fe53ec09",
+        "game_id": "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"
+      },
+      {
+        "material_id": "fe761e7f-2d79-4285-9106-3a76fe53ec09",
+        "game_id": "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb"
+      }
+    ]
+  },
+  "legacy_maps": [],
+  "resources": [
+    {
+      "id": "0fc77d56-b2b9-448f-884b-aa5798858f82",
+      "name": "map.png",
+      "type": "image/png",
+      "size": 4044,
+      "width": 640,
+      "height": 480,
+      "kind": "source",
+      "source_path": "atlas/bd636b0e-99fc-4ff7-93bb-9b0eff8ddc3d/0fc77d56-b2b9-448f-884b-aa5798858f82",
+      "parts": [
+        {
+          "part": 0,
+          "size": 4044,
+          "sha256": "04a0b127b1cb026f91248ac9348c185334737f2a08bd8f3a8e4293a017eb120c"
+        }
+      ],
+      "filename": "0fc77d56-b2b9-448f-884b-aa5798858f82.bin",
+      "url": "/api/migration/worlds/bd636b0e-99fc-4ff7-93bb-9b0eff8ddc3d/atlas/assets/0fc77d56-b2b9-448f-884b-aa5798858f82"
+    }
+  ],
+  "games": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",
+      "title": "Пригода"
+    },
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",
+      "title": "Пригода"
+    }
+  ],
+  "warnings": [
+    "Секретні нотатки, акаунти й кімнати не включені.",
+    "Маніфест без перелічених файлів не є повною копією.",
+    "Історія редагувань та підсумки залишаються у джерелі; формат 1 переносить актуальний стан і всі версії зображень."
+  ]
+}

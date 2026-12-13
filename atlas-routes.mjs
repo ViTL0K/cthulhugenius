@@ -8,7 +8,7 @@ export function routeDTO(row,mask,isOwner=false){
 }
 export async function routeRows(ctx,access,page=0,size=50){
  const p=await policy(ctx,access),ids=(await ctx.db.prepare('SELECT id,from_id,to_id,visibility FROM world_routes WHERE world_id=? ORDER BY id').bind(access.world.id).all()).results.filter(row=>p.route(row)&CAP.marker),chosen=ids.slice(page*size,(page+1)*size);
- const rows=chosen.length?(await ctx.db.prepare('SELECT * FROM world_routes WHERE world_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY id').bind(access.world.id,JSON.stringify(chosen.map(r=>r.id))).all()).results:[];return {routes:rows.map(row=>routeDTO(row,p.route(row),access.owner)),page,hasMore:ids.length>(page+1)*size};
+ const rows=chosen.length?(await ctx.db.prepare('SELECT id,from_id,to_id,direction,available,revision,visibility,title,transport,price_minor,currency,duration_minutes FROM world_routes WHERE world_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY id').bind(access.world.id,JSON.stringify(chosen.map(r=>r.id))).all()).results:[];return {routes:rows.map(row=>routeDTO(row,p.route(row),access.owner)),page,hasMore:ids.length>(page+1)*size};
 }
 export async function handleRoutes(request,ctx,access,parts,url){
  const db=ctx.db,w=access.world.id;

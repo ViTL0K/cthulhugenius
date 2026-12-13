@@ -15,7 +15,7 @@ export async function mayReadMap(ctx,access,map){if(access.owner)return true;con
 export async function mayReadAsset(ctx,access,asset){
  if(access.owner)return true;if(asset.state!=='ready')return false;
  const maps=(await ctx.db.prepare('SELECT DISTINCT m.* FROM atlas_maps m JOIN atlas_map_versions v ON v.id=m.current_version_id LEFT JOIN atlas_tiles t ON t.version_id=v.id WHERE m.world_id=? AND (v.source_id=? OR v.preview_id=? OR t.asset_id=?)').bind(access.world.id,asset.id,asset.id,asset.id).all()).results;
- for(const map of maps)if(await mayReadMap(ctx,access,map))return true;const p=await policy(ctx,access),cards=(await ctx.db.prepare('SELECT id FROM world_library_cards WHERE world_id=? AND file_path=?').bind(access.world.id,asset.path).all()).results;return cards.some(card=>p.material(card.id)&CAP.material);
+ for(const map of maps)if(await mayReadMap(ctx,access,map))return true;const p=await policy(ctx,access);const galleries=(await ctx.db.prepare('SELECT place_id FROM world_place_asset_images WHERE world_id=? AND asset_id=?').bind(access.world.id,asset.id).all()).results;if(galleries.some(g=>p.place(g.place_id)&CAP.description))return true;const cards=(await ctx.db.prepare('SELECT id FROM world_library_cards WHERE world_id=? AND file_path=?').bind(access.world.id,asset.path).all()).results;return cards.some(card=>p.material(card.id)&CAP.material);
 }
 async function streamAsset(ctx,row,request){
  let start=0,end=row.size-1,status=200;const range=request.headers.get('Range');
@@ -35,7 +35,7 @@ export async function handleAssets(request,ctx,access,parts,url){
  const row=await assetRow(ctx,access,parts[0]);
  if(parts.length===1&&request.method==='GET'){
   if(url.searchParams.has('status')){if(!access.owner)fail('Файл недоступний.',404);return json({asset:assetDTO(row),parts:(await db.prepare('SELECT part,size,sha256 FROM atlas_asset_parts WHERE asset_id=? ORDER BY part').bind(row.id).all()).results,part_size:PART});}
-  if(row.state!=='ready'||!await mayReadAsset(ctx,access,row))fail('Файл недоступний.',404);return streamAsset(ctx,row,request);
+  if(row.state!=='ready'||!await mayReadAsset(ctx,access,row))fail('Файл недоступний.',404);const etag='"'+(row.manifest_hash||row.id)+'"',headers={'ETag':etag,'Cache-Control':'private, no-cache'};if(request.headers.get('If-None-Match')===etag&&!request.headers.has('Range'))return new Response(null,{status:304,headers});const response=await streamAsset(ctx,row,request);for(const [key,value]of Object.entries(headers))response.headers.set(key,value);return response;
  }
  owner(access);
  if(parts.length===3&&parts[1]==='parts'&&request.method==='PUT'){
@@ -50,6 +50,7 @@ export async function handleAssets(request,ctx,access,parts,url){
   const manifest=(await db.prepare('SELECT part,sha256 FROM atlas_asset_parts WHERE asset_id=? ORDER BY part').bind(row.id).all()).results;const result=await db.prepare("UPDATE atlas_assets SET state='ready',manifest_hash=? WHERE id=? AND state='uploading' AND EXISTS(SELECT 1 FROM worlds WHERE id=? AND archived=0 AND owner_id=?)").bind(await hash(new TextEncoder().encode(JSON.stringify(manifest))),row.id,w,ctx.user.id).run();changed(result);row.state='ready';return json({asset:assetDTO(row)});
  }
  if(parts.length===1&&request.method==='DELETE'){
+  if(await db.prepare('SELECT id FROM world_library_cards WHERE world_id=? AND file_path=? LIMIT 1').bind(w,row.path).first())fail('Файл використовується матеріалом. Спочатку зміни вкладення.',409);
   const result=await db.batch([db.prepare('DELETE FROM atlas_assets WHERE id=? AND world_id=? AND EXISTS(SELECT 1 FROM worlds WHERE id=? AND archived=0 AND owner_id=?)').bind(row.id,w,w,ctx.user.id),...(!row.legacy_file_id?[db.prepare('DELETE FROM migration_file_chunks WHERE path=? AND NOT EXISTS(SELECT 1 FROM atlas_assets WHERE id=?)').bind(row.path,row.id)]:[])]);changed(result[0]);return json({ok:true});
  }fail('Метод недоступний.',405);
 }

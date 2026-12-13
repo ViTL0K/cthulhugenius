@@ -9,23 +9,24 @@ async function versionDTO(ctx,access,map,row){
 }
 export async function mapDTO(ctx,access,row){const p=await policy(ctx,access),mask=p.map(row);if(!(mask&CAP.map))return null;return {id:row.id,place_id:row.place_id,...(mask&CAP.name?{title:row.title}:{}),revision:row.revision,needs_review:!!row.needs_review,version:await versionDTO(ctx,access,row,await ctx.db.prepare('SELECT * FROM atlas_map_versions WHERE id=?').bind(row.current_version_id).first())};}
 export async function mapForPlace(ctx,access,placeId){const row=await ctx.db.prepare('SELECT * FROM atlas_maps WHERE world_id=? AND place_id IS ?').bind(access.world.id,placeId).first();return row?mapDTO(ctx,access,row):null;}
-function geometry(kind,value){
+export function geometry(kind,value){
  const point=p=>Array.isArray(p)&&p.length===2&&p.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1);
  if(['marker','label'].includes(kind)){if(!point(value))fail('Точка має містити дві координати від 0 до 1.');}
  else if(!Array.isArray(value)||value.length>1024||value.length<(kind==='polygon'?3:2)||value.some(p=>!point(p)))fail('Перевір нормалізовані координати області або лінії.');
  return JSON.stringify(value);
 }
-function display(value={}){
+export function display(value={}){
  keys(value,['color','opacity','min_zoom','max_zoom','icon','show_label']);const d={color:'#c6a87c',opacity:1,min_zoom:.05,max_zoom:64,icon:'dot',show_label:true,...value};
  if(!/^#[a-f0-9]{6}$/i.test(d.color)||!['dot','city','building'].includes(d.icon)||typeof d.show_label!=='boolean'||![d.opacity,d.min_zoom,d.max_zoom].every(n=>typeof n==='number'&&Number.isFinite(n))||d.opacity<0||d.opacity>1||d.min_zoom<.01||d.max_zoom>64||d.max_zoom<d.min_zoom)fail('Перевір налаштування відображення.');return JSON.stringify(d);
 }
 function objectDTO(row,mask,current,isOwner=false){const dto={id:row.id,map_id:row.map_id,kind:row.kind,geometry:JSON.parse(row.geometry),layer:row.layer,display:JSON.parse(row.display),revision:row.revision,needs_review:row.coordinate_version_id!==current};if(isOwner){dto.visibility=row.visibility;dto.coordinate_version_id=row.coordinate_version_id;}if(mask&CAP.name)dto.label=row.label;else dto.display.show_label=false;if(row.place_id)dto.place_id=row.place_id;if(row.material_id)dto.material_id=row.material_id;if(row.route_id)dto.route_id=row.route_id;return dto;}
-async function objects(ctx,access,map,version){
+async function objects(ctx,access,map,version,page){
  if(version&&!await ctx.db.prepare('SELECT id FROM atlas_map_versions WHERE world_id=? AND map_id=? AND id=?').bind(access.world.id,map.id,id(version)).first())fail('Версія іншої карти недоступна.',404);
  if(version&&version!==map.current_version_id&&!access.owner)fail('Історія карти доступна власнику.',404);
- const rows=version&&version!==map.current_version_id?(await ctx.db.prepare('SELECT h.payload FROM atlas_version_objects s JOIN atlas_object_history h ON h.object_id=s.object_id AND h.revision=s.object_revision WHERE s.version_id=?').bind(version).all()).results.map(row=>JSON.parse(row.payload)):(await ctx.db.prepare('SELECT * FROM atlas_objects WHERE map_id=? AND deleted=0 ORDER BY layer,id LIMIT 2000').bind(map.id).all()).results;
- const p=await policy(ctx,access),routes=new Map((await ctx.db.prepare('SELECT id,from_id,to_id,visibility FROM world_routes WHERE world_id=?').bind(access.world.id).all()).results.map(r=>[r.id,r]));
- return rows.filter(row=>p.object(row,map,routes.get(row.route_id))&CAP.marker).map(row=>objectDTO(row,p.object(row,map,routes.get(row.route_id)),map.current_version_id,access.owner));
+ const p=await policy(ctx,access),routes=new Map((await ctx.db.prepare('SELECT id,from_id,to_id,visibility FROM world_routes WHERE world_id=?').bind(access.world.id).all()).results.map(r=>[r.id,r]));let rows,hasMore;
+ if(version&&version!==map.current_version_id){const result=(await ctx.db.prepare('SELECT h.payload FROM atlas_version_objects s JOIN atlas_object_history h ON h.object_id=s.object_id AND h.revision=s.object_revision WHERE s.version_id=? ORDER BY s.object_id LIMIT 51 OFFSET ?').bind(version,page*50).all()).results;hasMore=result.length>50;rows=result.slice(0,50).map(r=>JSON.parse(r.payload));}
+ else{const metadata=(await ctx.db.prepare('SELECT id,map_id,place_id,material_id,route_id,visibility FROM atlas_objects WHERE map_id=? AND deleted=0 ORDER BY layer,id').bind(map.id).all()).results.filter(row=>p.object(row,map,routes.get(row.route_id))&CAP.marker),chosen=metadata.slice(page*50,page*50+50);hasMore=metadata.length>(page+1)*50;rows=chosen.length?(await ctx.db.prepare('SELECT * FROM atlas_objects WHERE map_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY layer,id').bind(map.id,JSON.stringify(chosen.map(r=>r.id))).all()).results:[];}
+ return {objects:rows.filter(row=>p.object(row,map,routes.get(row.route_id))&CAP.marker).map(row=>objectDTO(row,p.object(row,map,routes.get(row.route_id)),map.current_version_id,access.owner)),hasMore,page};
 }
 async function saveObject(request,ctx,access,map,key){
  owner(access);if(!map.current_version_id)fail('Спочатку завантаж карту.');const data=await body(request);keys(data,['revision','kind','geometry','label','place_id','material_id','route_id','layer','display','visibility','coordinate_version_id']);
@@ -46,8 +47,11 @@ export async function handleMaps(request,ctx,access,parts,url){
  }
  const map=await requireMap(ctx,access,parts[0]);
  if(parts.length===1&&request.method==='GET')return json({map:await mapDTO(ctx,access,map)});
+ if(parts.length===2&&parts[1]==='restore'&&request.method==='POST'){
+  owner(access);const a=await body(request);keys(a,['revision','version_id']);const old=await db.prepare('SELECT source_id,preview_id FROM atlas_map_versions WHERE world_id=? AND map_id=? AND id=?').bind(w,map.id,id(a.version_id)).first();if(!old)fail('Версія іншої карти недоступна.',404);return handleMaps(new Request(request.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:a.revision,source_id:old.source_id,preview_id:old.preview_id,geography_changed:true})}),ctx,access,[map.id,'versions'],url);
+ }
  if(parts[1]==='objects'){
-  if(parts.length===2&&request.method==='GET')return json({objects:await objects(ctx,access,map,url.searchParams.get('version')),needs_review:!!map.needs_review});
+  if(parts.length===2&&request.method==='GET')return json({...await objects(ctx,access,map,url.searchParams.get('version'),integer(Number(url.searchParams.get('page')||0),0,10000)),needs_review:!!map.needs_review});
   if(parts.length===2&&request.method==='POST')return saveObject(request,ctx,access,map);
   if(parts.length===3&&request.method==='PUT')return saveObject(request,ctx,access,map,parts[2]);
   if(parts.length===3&&request.method==='DELETE'){owner(access);const a=await body(request);keys(a,['revision']);const result=await db.prepare('UPDATE atlas_objects SET deleted=1,revision=revision+1,updated_at=? WHERE world_id=? AND map_id=? AND id=? AND revision=? AND deleted=0').bind(now(),w,map.id,id(parts[2]),integer(a.revision,1,Number.MAX_SAFE_INTEGER)).run();changed(result);return json({ok:true});}

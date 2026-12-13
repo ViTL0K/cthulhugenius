@@ -8,7 +8,7 @@ export async function policy(ctx,access){
  const task=(async()=>{
   const db=ctx.db,w=access.world.id;
   const [places,grants,materials]=await db.batch([
-   db.prepare('SELECT id,parent_id,status,visibility FROM world_places WHERE world_id=?').bind(w),
+   db.prepare('SELECT p.id,p.parent_id,p.status,p.visibility,COALESCE(a.archived,0) AS archived FROM world_places p LEFT JOIN world_place_archives a ON a.place_id=p.id WHERE p.world_id=?').bind(w),
    db.prepare("SELECT entity_type,entity_id,game_id,subject_user_id,mask FROM atlas_grants WHERE world_id=? AND (game_id IS NULL OR game_id=?) AND (subject_user_id='' OR subject_user_id=?)").bind(w,access.game||'',ctx.user.id),
    db.prepare('SELECT id,parent_id,audience,targets FROM world_library_cards WHERE world_id=?').bind(w)
   ]);
@@ -16,7 +16,7 @@ export async function policy(ctx,access){
   for(const g of grants.results){const key=g.entity_type+':'+g.entity_id,priority=(g.game_id?1:0)+(g.subject_user_id?2:0),old=rules.get(key);if(!old||priority>old.priority)rules.set(key,{priority,mask:g.mask});}
   function raw(kind,row,fallback){return access.owner?31:rules.get(kind+':'+row.id)?.mask??fallback;}
   const root=raw('world',access.world,31),placeCache=new Map(),materialCache=new Map();
-  function place(placeId){if(access.owner)return 31;if(placeCache.has(placeId))return placeCache.get(placeId);let mask=root,current=placeRows.get(placeId);const seen=new Set();if(!current)return 0;while(current){if(seen.has(current.id)||current.status!=='ready')return 0;seen.add(current.id);mask&=raw('place',current,current.visibility==='public'?31:0);if(!current.parent_id)break;current=placeRows.get(current.parent_id);if(!current)return 0;}placeCache.set(placeId,mask);return mask;}
+  function place(placeId){if(access.owner)return 31;if(placeCache.has(placeId))return placeCache.get(placeId);let mask=root,current=placeRows.get(placeId);const seen=new Set();if(!current)return 0;while(current){if(seen.has(current.id)||current.status!=='ready'||current.archived)return 0;seen.add(current.id);mask&=raw('place',current,current.visibility==='public'?31:0);if(!current.parent_id)break;current=placeRows.get(current.parent_id);if(!current)return 0;}placeCache.set(placeId,mask);return mask;}
   function material(materialId){if(access.owner)return 31;if(materialCache.has(materialId))return materialCache.get(materialId);let mask=root,current=materialRows.get(materialId);const seen=new Set();if(!current)return 0;while(current){if(seen.has(current.id))return 0;seen.add(current.id);let targets=[];try{targets=JSON.parse(current.targets);}catch{}mask&=raw('material',current,current.audience==='all'||current.audience==='selected'&&targets.includes(ctx.user.id)?31:0);if(!current.parent_id)break;current=materialRows.get(current.parent_id);if(!current)return 0;}materialCache.set(materialId,mask);return mask;}
   function map(row){return access.owner?31:root&raw('map',row,31)&(row.place_id?place(row.place_id):31);}
   function route(row){if(access.owner)return 31;if(!(place(row.from_id)&CAP.marker)||!(place(row.to_id)&CAP.marker))return 0;return root&raw('route',row,row.visibility==='public'?31:0);}
