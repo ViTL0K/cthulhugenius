@@ -2,3 +2,5 @@
 /* Lists size to their content; only the world editor needs a full-height workspace. */
 .personal-cabinet{height:auto;min-height:260px;max-height:min(820px,calc(100dvh - 24px))}.personal-cabinet>.cabinet-content{min-height:140px}.personal-cabinet:has(.world-embedded-tool){width:min(1550px,calc(100vw - 24px));height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}.personal-cabinet:has(.world-embedded-tool)>.cabinet-content{min-height:0;flex:1}@media(max-width:600px){.personal-cabinet{height:auto;max-height:calc(100dvh - 12px)}.personal-cabinet:has(.world-embedded-tool){width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}}
 .personal-cabinet>.cabinet-content{flex:0 1 auto;max-height:calc(100dvh - 165px)}.personal-cabinet:has(.world-embedded-tool)>.cabinet-content{flex:1;max-height:none}
+/* Global dialog inset:0 stretches auto heights. An intrinsic height keeps short lists compact. */
+.personal-cabinet:not(:has(.world-embedded-tool)){height:fit-content}
