@@ -1,3 +1,4 @@
+import {heroRpc,syncPersonalHero} from './personal-heroes.mjs';
 import {handleWorlds} from './worlds.mjs';
 import {fileChunks,readChunkedFile} from './file-storage.mjs';
 import {databaseErrorCode,databaseRecovery,safeDatabaseDetail} from './database-errors.mjs';
@@ -46,6 +47,7 @@ async function put(ctx,table,row,id=row.id||crypto.randomUUID()) {
   const data={...row,id};delete data.seq;
   await ctx.db.prepare('INSERT INTO migration_records(table_name,record_id,game_id,owner_id,data) VALUES(?,?,?,?,?) ON CONFLICT(table_name,record_id) DO UPDATE SET game_id=excluded.game_id,owner_id=excluded.owner_id,data=excluded.data')
     .bind(table,id,data.game_id||null,data.user_id||data.created_by||null,JSON.stringify(data)).run();
+  if(table==='investigator_sheets')await syncPersonalHero(ctx,data);
   return data;
 }
 async function remove(ctx,table,id){await ctx.db.prepare('DELETE FROM migration_records WHERE table_name=? AND record_id=?').bind(table,id).run();}
@@ -174,6 +176,7 @@ async function rpc(ctx,name,a,request,env){
   }
   if(name==='my_account_role')return ctx.role;
   if(name==='submit_feedback'){const text=String(a.text||'').trim();if(!text||text.length>4000)fail('Вкажи опис до 4000 символів.');return put(ctx,'feedback',{user_id:ctx.user.id,display_name:ctx.user.display_name,kind:String(a.kind||'Повідомлення').slice(0,100),text,status:'new',created_at:now()});}
+  if(['list_personal_heroes','create_personal_hero','get_personal_hero','save_personal_hero','archive_personal_hero','assign_personal_hero'].includes(name)){await ensureRoomSchema(ctx.db);return heroRpc(ctx,name,a);}
   if(name==='list_my_games'){const r=await roomCall(ctx,request,env,'');return r.rooms.map(g=>({...g,room_code:g.code}));}
   if(name==='create_game')return roomCall(ctx,request,env,'',{title:a.game_title,description:a.game_description});
   if(name==='join_game')return roomCall(ctx,request,env,'/join',{code:a.code_to_join,player_name:a.player_name});

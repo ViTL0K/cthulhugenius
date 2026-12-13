@@ -1,0 +1,43 @@
+import {ensureRoomSchema} from './rooms.mjs';
+// Personal hero identity is independent of a room. Existing room sheets remain the runtime/snapshot format.
+const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
+const pending=new WeakMap();
+export const heroDDL=[
+ `CREATE TABLE IF NOT EXISTS personal_heroes(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL,sheet TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,archived INTEGER NOT NULL DEFAULT 0,legacy_record_id TEXT UNIQUE,write_token TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)`,
+ `CREATE INDEX IF NOT EXISTS personal_heroes_owner ON personal_heroes(owner_id,archived,updated_at)`,
+ `CREATE TABLE IF NOT EXISTS personal_hero_games(id TEXT PRIMARY KEY,hero_id TEXT NOT NULL REFERENCES personal_heroes(id),game_id TEXT NOT NULL,user_id TEXT NOT NULL,game_title TEXT NOT NULL,joined_at TEXT NOT NULL,ended_at TEXT)`,
+ `CREATE UNIQUE INDEX IF NOT EXISTS personal_hero_current ON personal_hero_games(game_id,user_id) WHERE ended_at IS NULL`,
+ `CREATE INDEX IF NOT EXISTS personal_hero_history ON personal_hero_games(hero_id,joined_at)`
+];
+export function ensureHeroes(db){if(!pending.has(db))pending.set(db,db.batch(heroDDL.map(sql=>db.prepare(sql))).catch(e=>{pending.delete(db);throw e;}));return pending.get(db);}
+const title=sheet=>String(sheet.Investigators_Name||sheet.char_name||'Новий герой').trim().slice(0,150)||'Новий герой';
+function sheetData(value){if(!value||typeof value!=='object'||Array.isArray(value)||JSON.stringify(value).length>1200000)fail('Перевір дані листа.');return JSON.stringify(value);}
+async function owned(ctx,id){const row=await ctx.db.prepare('SELECT * FROM personal_heroes WHERE id=? AND owner_id=?').bind(String(id||''),ctx.user.id).first();if(!row)fail('Герой недоступний.',404);return row;}
+async function adopt(ctx){
+ const rows=(await ctx.db.prepare("SELECT r.record_id,r.data,g.title FROM migration_records r JOIN games g ON g.id=r.game_id JOIN game_members m ON m.game_id=g.id AND m.user_id=? WHERE r.table_name='investigator_sheets' AND r.owner_id=? AND NOT EXISTS(SELECT 1 FROM personal_hero_games l WHERE l.game_id=r.game_id AND l.user_id=? AND l.ended_at IS NULL)").bind(ctx.user.id,ctx.user.id,ctx.user.id).all()).results;
+ for(const row of rows){const data=JSON.parse(row.data);if(data.user_id!==ctx.user.id)continue;const id='legacy:'+row.record_id,stamp=new Date().toISOString(),sheet=data.sheet||{};await ctx.db.batch([ctx.db.prepare('INSERT OR IGNORE INTO personal_heroes(id,owner_id,title,sheet,legacy_record_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').bind(id,ctx.user.id,title(sheet),sheetData(sheet),row.record_id,stamp,stamp),ctx.db.prepare('INSERT OR IGNORE INTO personal_hero_games(id,hero_id,game_id,user_id,game_title,joined_at) VALUES(?,?,?,?,?,?)').bind('legacy:'+row.record_id,id,data.game_id,ctx.user.id,row.title,stamp)]);}
+}
+export async function syncPersonalHero(ctx,row){await ensureHeroes(ctx.db);await ensureRoomSchema(ctx.db);const link=await ctx.db.prepare('SELECT l.hero_id FROM personal_hero_games l LEFT JOIN game_lifecycle g ON g.game_id=l.game_id WHERE l.game_id=? AND l.user_id=? AND l.ended_at IS NULL AND COALESCE(g.archived,0)=0').bind(row.game_id,row.user_id).first();if(!link)return;await ctx.db.prepare('UPDATE personal_heroes SET sheet=?,title=?,revision=revision+1,updated_at=? WHERE id=? AND archived=0').bind(sheetData(row.sheet||{}),title(row.sheet||{}),new Date().toISOString(),link.hero_id).run();}
+export async function heroRpc(ctx,name,a){
+ await ensureHeroes(ctx.db);await adopt(ctx);const stamp=new Date().toISOString();
+ if(name==='list_personal_heroes'){
+  const rows=(await ctx.db.prepare('SELECT id,title,revision,archived,updated_at FROM personal_heroes WHERE owner_id=? ORDER BY updated_at DESC,id LIMIT 1000').bind(ctx.user.id).all()).results;
+  const links=(await ctx.db.prepare('SELECT l.hero_id,l.game_id,l.game_title,l.joined_at,l.ended_at,COALESCE(g.archived,0) AS archived FROM personal_hero_games l LEFT JOIN game_lifecycle g ON g.game_id=l.game_id JOIN game_members m ON m.game_id=l.game_id AND m.user_id=? WHERE l.user_id=?').bind(ctx.user.id,ctx.user.id).all()).results;
+  const own=rows.map(row=>({...row,archived:!!row.archived,games:links.filter(l=>l.hero_id===row.id&&!l.ended_at&&!l.archived),history:links.filter(l=>l.hero_id===row.id).map(l=>({game_id:l.game_id,title:l.game_title,archived:!!l.archived,ended_at:l.ended_at}))}));
+  const assigned=(await ctx.db.prepare("SELECT r.record_id,r.data,g.id AS game_id,g.title FROM migration_records r JOIN games g ON g.id=r.game_id JOIN game_members m ON m.game_id=g.id AND m.user_id=? LEFT JOIN game_lifecycle l ON l.game_id=g.id WHERE r.table_name='game_character_sheets' AND json_extract(r.data,'$.assigned_user_id')=? AND COALESCE(l.archived,0)=0").bind(ctx.user.id,ctx.user.id).all()).results;
+  return [...own,...assigned.flatMap(r=>{const data=JSON.parse(r.data);return data.players_visible===false?[]:[{id:'prepared:'+r.record_id,prepared_id:r.record_id,title:title(data.sheet||{})||data.character_name,archived:false,games:[{game_id:r.game_id,game_title:r.title}],history:[]}];})];
+ }
+ if(name==='create_personal_hero'){const sheet=a.sheet||{Investigators_Name:String(a.title||'Новий герой').slice(0,150)},id=crypto.randomUUID();await ctx.db.prepare('INSERT INTO personal_heroes(id,owner_id,title,sheet,created_at,updated_at) VALUES(?,?,?,?,?,?)').bind(id,ctx.user.id,title(sheet),sheetData(sheet),stamp,stamp).run();return {id,revision:1};}
+ const hero=await owned(ctx,a.id);
+ if(name==='get_personal_hero')return {...hero,archived:!!hero.archived,sheet:JSON.parse(hero.sheet)};
+ if(name==='save_personal_hero'){
+  if(hero.archived)fail('Спочатку віднови героя з архіву.',409);const sheet=sheetData(a.sheet),writeToken=crypto.randomUUID(),results=await ctx.db.batch([ctx.db.prepare('UPDATE personal_heroes SET sheet=?,title=?,revision=revision+1,updated_at=?,write_token=? WHERE id=? AND owner_id=? AND revision=?').bind(sheet,title(a.sheet),stamp,writeToken,hero.id,ctx.user.id,a.revision),ctx.db.prepare("UPDATE migration_records SET data=json_set(data,'$.sheet',json(?),'$.updated_at',?) WHERE table_name='investigator_sheets' AND owner_id=? AND game_id IN (SELECT l.game_id FROM personal_hero_games l LEFT JOIN game_lifecycle g ON g.game_id=l.game_id WHERE l.hero_id=? AND l.ended_at IS NULL AND COALESCE(g.archived,0)=0) AND EXISTS(SELECT 1 FROM personal_heroes WHERE id=? AND write_token=?)").bind(sheet,stamp,ctx.user.id,hero.id,hero.id,writeToken)]);if(!results[0].meta.changes)fail('Героя вже змінено. Відкрий лист повторно.',409);return {id:hero.id,revision:hero.revision+1};
+ }
+ if(name==='archive_personal_hero'){if(typeof a.archived!=='boolean')fail('Перевір стан архіву.');const r=await ctx.db.prepare('UPDATE personal_heroes SET archived=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND revision=?').bind(Number(a.archived),stamp,hero.id,ctx.user.id,a.revision).run();if(!r.meta.changes)fail('Героя вже змінено.',409);return {id:hero.id,revision:hero.revision+1};}
+ if(name==='assign_personal_hero'){
+  if(hero.archived)fail('Спочатку віднови героя.',409);const game=await ctx.db.prepare('SELECT g.title,COALESCE(l.archived,0) AS archived FROM games g JOIN game_members m ON m.game_id=g.id AND m.user_id=? LEFT JOIN game_lifecycle l ON l.game_id=g.id WHERE g.id=?').bind(ctx.user.id,a.game_id).first();if(!game||game.archived)fail('Активна пригода недоступна.',403);
+  const current=await ctx.db.prepare('SELECT hero_id FROM personal_hero_games WHERE game_id=? AND user_id=? AND ended_at IS NULL').bind(a.game_id,ctx.user.id).first();if(current?.hero_id===hero.id)return {ok:true};if(current&&!a.replace)fail('Для цієї гри вже обрано іншого героя.',409);
+  const recordId=a.game_id+':'+ctx.user.id,data={id:recordId,game_id:a.game_id,user_id:ctx.user.id,sheet:JSON.parse(hero.sheet),updated_at:stamp};await ctx.db.batch([ctx.db.prepare('UPDATE personal_hero_games SET ended_at=? WHERE game_id=? AND user_id=? AND ended_at IS NULL').bind(stamp,a.game_id,ctx.user.id),ctx.db.prepare('INSERT INTO personal_hero_games(id,hero_id,game_id,user_id,game_title,joined_at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),hero.id,a.game_id,ctx.user.id,game.title,stamp),ctx.db.prepare("INSERT INTO migration_records(table_name,record_id,game_id,owner_id,data) VALUES('investigator_sheets',?,?,?,?) ON CONFLICT(table_name,record_id) DO UPDATE SET data=excluded.data").bind(recordId,a.game_id,ctx.user.id,JSON.stringify(data))]);return {ok:true};
+ }
+ fail('Дія недоступна.',404);
+}
