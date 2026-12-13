@@ -259,3 +259,9 @@ The Add card form accepts images or PDF/Word/text documents. Scene uploads (up t
 Worlds and versioned places exist independently of adventures, rooms and VTT scenes. Ownership, game links, optional map/gallery assets, original material references, database-level cycle/world guards and source-room ACLs are implemented in the existing Worker/D1 stack. A small “Мої світи” editor is available from adventure management and the administrator content section; the current portal layout is retained.
 
 See [the implementation audit, schema, API, limits and next-stage boundaries](docs/WORLD_FOUNDATION.md). Migration is additive and initializes on the first authenticated world API request. No external services, sample worlds or atlas hotspots are provisioned.
+
+### Release 142 — карти, постійні матеріали та контекстні доступи
+
+Додано окремі карти й історію зображень/позначок, оригінали до 32 MiB із відновлюваним завантаженням, окремий preview й структуру tiles. Постійна бібліотека використовує чинний редактор; посилання на документ працюють у багатьох місцях/пригодах. Серверні дозволи окремо керують позначкою, назвою, описом, картою й матеріалами; стан дослідження ізольований за пригодою. Нотатки ведучого зберігаються окремо. Ручні маршрути не змінюють героїв або гроші.
+
+Керування: «Мої світи» → відкрити світ → «Постійні матеріали» / «Карти й маршрути». Повний інтерактивний атлас — наступний етап. Наявні кімнати, дошка, сцени, авторизація й правила не змінені. Структура, API, успадкування доступів, ліміти й межі перевірки: [WORLD_ATLAS_FOUNDATION.md](docs/WORLD_ATLAS_FOUNDATION.md). Адитивна міграція: `migrations/0142_atlas.sql`; runtime bootstrap створює нові таблиці без повторного запуску `schema.sql`.

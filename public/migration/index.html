@@ -407,7 +407,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
 <script src="/room-extras.js?v=110"></script><script src="/room-schedule.js?v=124"></script>
 
 <script src="/material-image-viewer.js?v=117"></script>
-<script src="/material-library.js?v=139"></script><link rel="stylesheet" href="/world-manager.css?v=141"><script src="/world-manager.js?v=141"></script>
+<script src="/material-library.js?v=142"></script><link rel="stylesheet" href="/world-manager.css?v=141"><script src="/world-manager.js?v=142"></script><script src="/atlas-upload.js?v=142"></script><script src="/world-library.js?v=142"></script><script src="/world-atlas.js?v=142"></script>
 <script src="/audio-timeline.js?v=108"></script>
 <script>
 (()=>{
@@ -425,7 +425,7 @@ document.addEventListener('submit',e=>{if(e.target?.id==='joinForm'&&!window.__c
   const privateNotices=window.createPrivateChatNotices({state,storage:localStorage,translate:key=>uiText(key),onOpen:()=>renderPrivateThread()});
   let directCursor=0,directGeneration=0,privateView='';
   const modal=$('#modal');
-  const structuredMaterials=window.createRoomMaterialLibrary({mount:$('#structuredMaterialsMount'),onOpenMap:()=>roomExtras.openMap(),onPin:(id,shared)=>tabletop.pinMaterial(id,shared),onReturn:()=>tabletop.returnToTable(),onError:message=>toast(message),onNotify:message=>toast(message),isActive:()=>$('#roomView').classList.contains('active'),onCount:count=>{$('#clueCount').textContent=count;}});
+  const structuredMaterials=window.createRoomMaterialLibrary({mount:$('#structuredMaterialsMount'),onWorldLibrary:async()=>{const gameId=state.gameId,userId=state.userId;try{const response=await fetch('/api/migration/worlds?game_id='+encodeURIComponent(gameId),{cache:'no-store'}),data=await response.json();if(!response.ok)throw Error(data.error?.message||data.error||'Світ недоступний.');if(state.gameId!==gameId||state.userId!==userId)return;const world=data.world;if(!world)return toast('До цієї пригоди ще не прив’язано світ.');window.openWorldLibrary({worldId:world.id,userId,gameId,canEdit:world.owner_id===userId});}catch(error){toast(error.message);}},onOpenMap:()=>roomExtras.openMap(),onPin:(id,shared)=>tabletop.pinMaterial(id,shared),onReturn:()=>tabletop.returnToTable(),onError:message=>toast(message),onNotify:message=>toast(message),isActive:()=>$('#roomView').classList.contains('active'),onCount:count=>{$('#clueCount').textContent=count;}});
   let interfaceLanguage=localStorage.getItem('cth-interface-language')||'uk';
   if(!['uk','ru','en'].includes(interfaceLanguage))interfaceLanguage='uk';
   const locale=window.cthLocale;

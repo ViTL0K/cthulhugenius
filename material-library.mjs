@@ -13,6 +13,7 @@ export async function ensureMaterialLibrary(db){
     sort_order INTEGER NOT NULL DEFAULT 0,revision INTEGER NOT NULL DEFAULT 1,legacy_key TEXT,
     created_by TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
     UNIQUE(game_id,legacy_key))`),
+  db.prepare("CREATE TABLE IF NOT EXISTS room_material_gm_notes(card_id TEXT PRIMARY KEY REFERENCES room_material_cards(id) ON DELETE CASCADE,note TEXT NOT NULL DEFAULT '')"),
   db.prepare('CREATE TABLE IF NOT EXISTS room_material_meta(card_id TEXT PRIMARY KEY REFERENCES room_material_cards(id) ON DELETE CASCADE,category TEXT NOT NULL DEFAULT \'\')'),
   db.prepare("CREATE TABLE IF NOT EXISTS room_material_text_cards(card_id TEXT PRIMARY KEY REFERENCES room_material_cards(id) ON DELETE CASCADE)"),
   db.prepare("CREATE TABLE IF NOT EXISTS room_material_types(card_id TEXT PRIMARY KEY REFERENCES room_material_cards(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind='image'))"),
@@ -32,9 +33,9 @@ export function mayReadMaterial(map,card,userId,isKeeper=false){
   if(!current.parent_id)return true;current=map.get(current.parent_id);if(!current)return false;
  }return false;
 }
-export function clean(row,isKeeper){if(!row)return null;const out={...row};if(out.kind==='entry'&&['image','text'].includes(out.material_type))out.kind=out.material_type;delete out.material_type;out.targets=JSON.parse(row.targets||'[]');out.crop={zoom:1,x:.5,y:.5,...JSON.parse(row.crop||'{}')};if(row.file_path)out.file_url='/api/migration/files?path='+encodeURIComponent(row.file_path);if(!isKeeper){delete out.cover_source;delete out.crop;delete out.targets;delete out.created_by;delete out.legacy_key;delete out.file_path;}return out;}
+export function clean(row,isKeeper){if(!row)return null;const out={...row};if(out.kind==='entry'&&['image','text'].includes(out.material_type))out.kind=out.material_type;delete out.material_type;out.targets=JSON.parse(row.targets||'[]');out.crop={zoom:1,x:.5,y:.5,...JSON.parse(row.crop||'{}')};if(row.file_path)out.file_url='/api/migration/files?path='+encodeURIComponent(row.file_path);if(!isKeeper){delete out.cover_source;delete out.crop;delete out.targets;delete out.created_by;delete out.legacy_key;delete out.file_path;delete out.gm_note;}return out;}
 function image(value,max,label){if(value===undefined)return undefined;if(value==='')return '';if(typeof value!=='string'||value.length>max||!/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value))fail('Перевір зображення: '+label+'.');return value;}
-async function validate(db,game,data,current,map){
+export async function validateMaterial(db,game,data,current,map,options={}){
  const title=typeof data.title==='string'?data.title.trim():'';if(!title||title.length>100)fail('Назва має містити від 1 до 100 символів.');
  const materialKind=data.kind||current?.material_type||current?.kind||'category';if(!['category','entry','image','text'].includes(materialKind))fail('Обери тип матеріалу.');const kind=['image','text'].includes(materialKind)?'entry':materialKind;
  const parent=current?.parent_id??data.parent_id??null;
@@ -45,7 +46,7 @@ async function validate(db,game,data,current,map){
  const audience=data.audience??current?.audience??'hidden';if(!['hidden','all','selected'].includes(audience))fail('Перевір налаштування доступу.');
  const targets=Array.isArray(data.targets)?[...new Set(data.targets)]:current?JSON.parse(current.targets):[];
  if(targets.length>150||targets.some(t=>typeof t!=='string'))fail('Некоректний список гравців.');
- const members=(await db.prepare("SELECT user_id FROM game_members WHERE game_id=? AND role='player'").bind(game).all()).results;
+ const members=options.members??(await db.prepare("SELECT user_id FROM game_members WHERE game_id=? AND role='player'").bind(game).all()).results;
  if(audience==='selected'&&(!targets.length||targets.some(t=>!members.some(m=>m.user_id===t))))fail('Обери хоча б одного гравця кімнати.');
  const crop=data.crop??(current?JSON.parse(current.crop):{zoom:1,x:.5,y:.5});
  if(!crop||!Number.isFinite(crop.zoom)||crop.zoom<1||crop.zoom>3||!Number.isFinite(crop.x)||crop.x<0||crop.x>1||!Number.isFinite(crop.y)||crop.y<0||crop.y>1)fail('Перевір кадрування обкладинки.');
@@ -57,23 +58,26 @@ async function validate(db,game,data,current,map){
  if(materialKind==='image'){if(!detailImage||!source||!thumb)fail('Додай зображення до картки.');if(body.trim()||(data.blocks??current?.blocks??[]).length||(data.file_path??current?.file_path))fail('Картинка з назвою не містить текстових блоків чи вкладених файлів.');}
  if(materialKind==='text'&&(!body.trim()||source||thumb&&!caption.trim()||detailImage||(data.file_path??current?.file_path)||(data.blocks??current?.blocks??[]).some(b=>b?.type==='image')))fail('Текстова картка повинна містити текст без зображень.');
  const path=data.file_path??current?.file_path??'';let fileType='';
- if(path){if(typeof path!=='string'||!path.startsWith(game+'/'))fail('Файл іншої кімнати недоступний.',403);const file=await db.prepare("SELECT data FROM migration_records WHERE table_name='files' AND record_id=? AND game_id=?").bind(path,game).first();if(!file)fail('Файл не знайдено.',404);fileType=JSON.parse(file.data).type;}
+ if(path&&options.file){fileType=await options.file(path);}
+ else if(path){if(typeof path!=='string'||!path.startsWith(game+'/'))fail('Файл іншої кімнати недоступний.',403);const file=await db.prepare("SELECT data FROM migration_records WHERE table_name='files' AND record_id=? AND game_id=?").bind(path,game).first();if(!file)fail('Файл не знайдено.',404);fileType=JSON.parse(file.data).type;}
  return {title,kind,parent_id:parent,body,cover_source:source,cover_thumb:thumb,crop:JSON.stringify(coverCrop),image:detailImage,file_path:path,file_type:fileType,audience,targets:JSON.stringify(audience==='selected'?targets:[])};
 }
-const fields=['kind','title','body','cover_source','cover_thumb','crop','image','file_path','file_type','audience','targets'];
-export async function getCard(db,game,id){const row=await db.prepare("SELECT c.*,COALESCE(m.category,'') AS category,COALESCE((SELECT kind FROM room_material_types WHERE card_id=c.id),(SELECT 'text' FROM room_material_text_cards WHERE card_id=c.id)) AS material_type FROM room_material_cards c LEFT JOIN room_material_meta m ON m.card_id=c.id WHERE c.game_id=? AND c.id=?").bind(game,id).first();if(row){const rows=(await db.prepare('SELECT data FROM room_material_blocks WHERE card_id=? ORDER BY position').bind(id).all()).results;row.blocks=rows.map(r=>JSON.parse(r.data));}return row;}
-function contentChanges(db,id,revision,data){
+export const materialFields=['kind','title','body','cover_source','cover_thumb','crop','image','file_path','file_type','audience','targets'];
+export async function getCard(db,game,id){const row=await db.prepare("SELECT c.*,COALESCE(m.category,'') AS category,COALESCE((SELECT kind FROM room_material_types WHERE card_id=c.id),(SELECT 'text' FROM room_material_text_cards WHERE card_id=c.id)) AS material_type FROM room_material_cards c LEFT JOIN room_material_meta m ON m.card_id=c.id WHERE c.game_id=? AND c.id=?").bind(game,id).first();if(row){const rows=(await db.prepare('SELECT data FROM room_material_blocks WHERE card_id=? ORDER BY position').bind(id).all()).results;row.blocks=rows.map(r=>JSON.parse(r.data));const note=await db.prepare('SELECT note FROM room_material_gm_notes WHERE card_id=?').bind(id).first();if(note)row.gm_note=note.note;}return row;}
+export function materialContentChanges(db,id,revision,data,scope='room'){
+ if(!['room','world'].includes(scope))fail('Невідома бібліотека.');
+ const prepare=sql=>db.prepare(scope==='world'?sql.replaceAll('room_material_','world_library_'):sql);
  const statements=[],guard='EXISTS(SELECT 1 FROM room_material_cards WHERE id=? AND revision=?)';
  // Persist the image subtype without rebuilding the existing category/entry table.
- if(data.kind==='text')statements.push(db.prepare('INSERT INTO room_material_text_cards(card_id) SELECT ? WHERE '+guard+' ON CONFLICT(card_id) DO NOTHING').bind(id,id,revision));
- else if(data.kind!==undefined)statements.push(db.prepare('DELETE FROM room_material_text_cards WHERE card_id=? AND '+guard).bind(id,id,revision));
- if(data.kind==='image')statements.push(db.prepare("INSERT INTO room_material_types(card_id,kind) SELECT ?,'image' WHERE "+guard+" ON CONFLICT(card_id) DO UPDATE SET kind='image'").bind(id,id,revision));
- else if(data.kind!==undefined)statements.push(db.prepare('DELETE FROM room_material_types WHERE card_id=? AND '+guard).bind(id,id,revision));
- if(data.category!==undefined){if(typeof data.category!=='string'||data.category.trim().length>60)fail('Категорія має містити до 60 символів.');statements.push(db.prepare('INSERT INTO room_material_meta(card_id,category) SELECT ?,? WHERE '+guard+' ON CONFLICT(card_id) DO UPDATE SET category=excluded.category').bind(id,data.category.trim(),id,revision));}
+ if(data.kind==='text')statements.push(prepare('INSERT INTO room_material_text_cards(card_id) SELECT ? WHERE '+guard+' ON CONFLICT(card_id) DO NOTHING').bind(id,id,revision));
+ else if(data.kind!==undefined)statements.push(prepare('DELETE FROM room_material_text_cards WHERE card_id=? AND '+guard).bind(id,id,revision));
+ if(data.kind==='image')statements.push(prepare("INSERT INTO room_material_types(card_id,kind) SELECT ?,'image' WHERE "+guard+" ON CONFLICT(card_id) DO UPDATE SET kind='image'").bind(id,id,revision));
+ else if(data.kind!==undefined)statements.push(prepare('DELETE FROM room_material_types WHERE card_id=? AND '+guard).bind(id,id,revision));
+ if(data.category!==undefined){if(typeof data.category!=='string'||data.category.trim().length>60)fail('Категорія має містити до 60 символів.');statements.push(prepare('INSERT INTO room_material_meta(card_id,category) SELECT ?,? WHERE '+guard+' ON CONFLICT(card_id) DO UPDATE SET category=excluded.category').bind(id,data.category.trim(),id,revision));}
  if(data.blocks!==undefined){if(!Array.isArray(data.blocks)||data.blocks.length>200||JSON.stringify(data.blocks).length>16000000)fail('Вміст завеликий. Розділи його на кілька карток.');
  const blocks=data.blocks.map(b=>{if(!b||!['text','image','heading'].includes(b.type))fail('Невідомий тип блоку.');if(b.type==='heading'){if(typeof b.text!=='string'||!b.text.trim()||b.text.trim().length>200)fail('Назва розділу має містити від 1 до 200 символів.');return {type:'heading',text:b.text.trim()};}if(b.type==='text'){if(typeof b.text!=='string'||b.text.length>30000)fail('Текст блоку завеликий.');return {type:'text',text:b.text};}if(!['small','medium','large'].includes(b.size))fail('Перевір розмір фото.');const src=image(b.src,950000,'фото блоку');if(!src)fail('Додай фото до блоку.');if(b.side!==undefined&&!['left','right'].includes(b.side))fail('Обери розташування фото: зліва або справа.');return {type:'image',src,size:b.size,...(b.side?{side:b.side}:{})};});
- statements.push(db.prepare('DELETE FROM room_material_blocks WHERE card_id=? AND '+guard).bind(id,id,revision));for(const [i,b]of blocks.entries())statements.push(db.prepare('INSERT INTO room_material_blocks(card_id,position,data) SELECT ?,?,? WHERE '+guard).bind(id,i,JSON.stringify(b),id,revision));
- }return statements;
+ statements.push(prepare('DELETE FROM room_material_blocks WHERE card_id=? AND '+guard).bind(id,id,revision));for(const [i,b]of blocks.entries())statements.push(prepare('INSERT INTO room_material_blocks(card_id,position,data) SELECT ?,?,? WHERE '+guard).bind(id,i,JSON.stringify(b),id,revision));
+ }if(scope==='room'&&data.gm_note!==undefined){if(typeof data.gm_note!=='string'||data.gm_note.length>30000)fail('Нотатка завелика.');statements.push(prepare('INSERT INTO room_material_gm_notes(card_id,note) SELECT ?,? WHERE '+guard+' ON CONFLICT(card_id) DO UPDATE SET note=excluded.note').bind(id,data.gm_note,id,revision));}return statements;
 }
 export async function libraryFileAccess(db,game,path,userId){
  await ensureMaterialLibrary(db);const rows=(await db.prepare('SELECT id,parent_id,audience,targets FROM room_material_cards WHERE game_id=? AND file_path=?').bind(game,path).all()).results;
@@ -149,19 +153,19 @@ export async function handleMaterialLibrary(request,ctx,url){
  const cardMatch=/^cards\/([a-f0-9-]{36})$/.exec(tail);
  if(request.method==='GET'&&cardMatch){const row=await getCard(db,game,cardMatch[1]);if(!row||!mayReadMaterial(map,row,ctx.user.id,keeper))fail('Картка недоступна.',404);return json({card:clean(row,keeper)});}
  if(request.method==='POST'&&!tail){
-  const data=await request.json();const card=await validate(db,game,data,null,map);const id=crypto.randomUUID(),stamp=new Date().toISOString();
+  const data=await request.json();const card=await validateMaterial(db,game,data,null,map);const id=crypto.randomUUID(),stamp=new Date().toISOString();
   const order=await db.prepare('SELECT MAX(sort_order) AS last FROM room_material_cards WHERE game_id=? AND parent_id IS ?').bind(game,card.parent_id).first();
-  const cols=['id','game_id','parent_id',...fields,'sort_order','created_by','created_at','updated_at'];
-  const values=[id,game,card.parent_id,...fields.map(f=>card[f]),(order?.last??-10)+10,ctx.user.id,stamp,stamp];
-  await db.batch([db.prepare('INSERT INTO room_material_cards('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').bind(...values),...contentChanges(db,id,1,data),bump(db,game)]);
+  const cols=['id','game_id','parent_id',...materialFields,'sort_order','created_by','created_at','updated_at'];
+  const values=[id,game,card.parent_id,...materialFields.map(f=>card[f]),(order?.last??-10)+10,ctx.user.id,stamp,stamp];
+  await db.batch([db.prepare('INSERT INTO room_material_cards('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').bind(...values),...materialContentChanges(db,id,1,data),bump(db,game)]);
   return json({card:clean(await getCard(db,game,id),true)});
  }
  if(cardMatch&&['PUT','DELETE'].includes(request.method)){
   const row=await getCard(db,game,cardMatch[1]);if(!row)fail('Картку не знайдено.',404);
   const data=await request.json();if(data.revision!==row.revision)fail('Картка вже змінена в іншому вікні. Онови її та повтори редагування.',409);
   if(request.method==='DELETE'){const result=await db.batch([db.prepare('DELETE FROM room_material_cards WHERE id=? AND game_id=? AND revision=?').bind(row.id,game,data.revision),bump(db,game)]);if(!result[0].meta.changes)fail('Картка змінилася. Онови список.',409);return json({ok:true});}
-  const card=await validate(db,game,data,row,map),stamp=new Date().toISOString();
-  const result=await db.batch([...contentChanges(db,row.id,data.revision,data),db.prepare('UPDATE room_material_cards SET '+fields.map(f=>f+'=?').join(',')+',revision=revision+1,updated_at=? WHERE id=? AND game_id=? AND revision=?').bind(...fields.map(f=>card[f]),stamp,row.id,game,data.revision),bump(db,game)]);
+  const card=await validateMaterial(db,game,data,row,map),stamp=new Date().toISOString();
+  const result=await db.batch([...materialContentChanges(db,row.id,data.revision,data),db.prepare('UPDATE room_material_cards SET '+materialFields.map(f=>f+'=?').join(',')+',revision=revision+1,updated_at=? WHERE id=? AND game_id=? AND revision=?').bind(...materialFields.map(f=>card[f]),stamp,row.id,game,data.revision),bump(db,game)]);
   if(!result.at(-2).meta.changes)fail('Картка змінилася. Онови її перед збереженням.',409);
   return json({card:clean(await getCard(db,game,row.id),true)});
  }
@@ -220,12 +224,12 @@ async function importMaterialJson(db,game,userId,input,map){
   if(previous){if(previous.kind!==node.kind||previous.parent_id!==parent)fail('Структура раніше імпортованої картки змінилася. Перевір пакет.');resolved.set(node.key,previous.id);skipped++;continue;}
   const id=crypto.randomUUID();resolved.set(node.key,id);
   const data={kind:node.kind,title:node.title,body:node.body,category:node.category,parent_id:parent,audience:'hidden',targets:[],blocks:node.kind==='entry'?[{type:'text',text:node.body}]:[]};
-  const card=await validate(db,game,data,null,map);map.set(id,{id,...card});
+  const card=await validateMaterial(db,game,data,null,map);map.set(id,{id,...card});
   if(!orders.has(parent)){const row=await db.prepare('SELECT MAX(sort_order) AS last FROM room_material_cards WHERE game_id=? AND parent_id IS ?').bind(game,parent).first();orders.set(parent,(row?.last??-10)+10);}
   const order=orders.get(parent);orders.set(parent,order+10);
-  const cols=['id','game_id','parent_id',...fields,'sort_order','created_by','created_at','updated_at','legacy_key'];
-  const values=[id,game,parent,...fields.map(f=>card[f]),order,userId,stamp,stamp,key];
-  pending.push(db.prepare('INSERT INTO room_material_cards('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').bind(...values),...contentChanges(db,id,1,data));
+  const cols=['id','game_id','parent_id',...materialFields,'sort_order','created_by','created_at','updated_at','legacy_key'];
+  const values=[id,game,parent,...materialFields.map(f=>card[f]),order,userId,stamp,stamp,key];
+  pending.push(db.prepare('INSERT INTO room_material_cards('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').bind(...values),...materialContentChanges(db,id,1,data));
  }
  if(pending.length)await db.batch([...pending,bump(db,game)]);
  return json({ok:true,added:flat.length-skipped,skipped,total:flat.length});

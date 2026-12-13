@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 import worker from '../worker.mjs';
 import {setup,game,tiny,origin} from './library-helper.mjs';
+import {fixture as atlasFixture} from './atlas-helper.mjs';
 const flush=async()=>{for(let n=0;n<10;n++)await new Promise(resolve=>setTimeout(resolve,5));};
 function dom(fixture,user,storage=new Map(),onOpenMap=null,callbacks={}){
  let network=null;
@@ -20,7 +21,7 @@ function dom(fixture,user,storage=new Map(),onOpenMap=null,callbacks={}){
  const context=vm.createContext({sessionStorage,window:fakeWindow,document,Image,FileReader,URLSearchParams,AbortSignal,console,confirm:()=>true,setInterval:fn=>{ticks.push(fn);return ticks.length;},clearInterval(){},fetch:(url,options={})=>network?network(url,options):worker.fetch(new Request(origin+url,{...options,headers:{...options.headers,Origin:origin,Cookie:'__Host-poklik-session='+fixture.tokens[user]}}),fixture.env)});
  vm.runInContext(readFileSync(new URL('../public/material-image-viewer.js',import.meta.url),'utf8'),context);
  vm.runInContext(readFileSync(new URL('../public/material-library.js',import.meta.url),'utf8'),context);
- const library=fakeWindow.createRoomMaterialLibrary({mount:document.querySelector('#mount'),onOpenMap,...callbacks,onError:e=>errors.push(e)});library.activate({gameId:game,userId:user,role:user==='keeper'?'keeper':'player'});
+ const {activation,...options}=callbacks;const library=fakeWindow.createRoomMaterialLibrary({mount:document.querySelector('#mount'),onOpenMap,...options,onError:e=>errors.push(e)});library.activate(activation||{gameId:game,userId:user,role:user==='keeper'?'keeper':'player'});
  return {window,document,library,ticks,errors,draws,network:fn=>network=fn,storage};
 }
 test('player navigates nested cards and a revoked card disappears from the detail view',async()=>{
@@ -227,4 +228,8 @@ test('handouts pin to the table, open in a compact preview without navigating th
  await ui.library.openOnTable(card.id);assert.ok(ui.document.querySelector('.library-table-preview'));assert.match(ui.document.querySelector('.library-table-preview').textContent,/A clue on the table/);assert.ok(ui.document.querySelector('.library-grid'));
  card=(await fixture.edit(card,{audience:'hidden'})).card;ui.ticks[0]();await flush();assert.equal(ui.document.querySelector('.library-table-preview'),null);
  ui.library.show();[...ui.document.querySelectorAll('.library-browser-head button')].find(button=>button.textContent==='До ігрового столу').click();assert.equal(returned,1);ui.library.dispose();
+});
+
+test('world library reuses the same rich editor, separates GM notes, and keeps adventure storage untouched',async()=>{
+ const f=atlasFixture(),w=await f.world(),ui=dom(f,'keeper',new Map(),null,{scopeType:'world',activation:{gameId:w.id,userId:'keeper',role:'keeper'}});await flush();ui.document.querySelector('[aria-label="Додати матеріал"]').click();await flush();const form=ui.document.querySelector('.library-editor form');form.querySelector('[aria-label="Назва матеріалу"]').value='Постійна зачіпка';form.querySelector('[aria-label="Тип матеріалу"]').value='entry';form.querySelector('[aria-label="Тип матеріалу"]').dispatchEvent(new ui.window.Event('change'));const text=form.querySelector('.library-block-editor textarea');text.value='**Текст світу**';text.dispatchEvent(new ui.window.Event('input',{bubbles:true}));form.querySelector('[data-gm-note]').value='WORLD_EDITOR_SECRET';form.dispatchEvent(new ui.window.Event('submit',{cancelable:true}));await flush();assert.deepEqual(ui.errors,[]);assert.equal(ui.document.querySelector('.library-editor'),null);const row=f.DB.db.prepare('SELECT id,title,body FROM world_library_cards').get();assert.equal(row.title,'Постійна зачіпка');assert.equal(row.body,'**Текст світу**');assert.equal(f.DB.db.prepare('SELECT COUNT(*) AS n FROM room_material_cards').get().n,0);assert.equal((await f.call('keeper','/'+w.id+'/library/cards/'+row.id)).card.gm_note,'WORLD_EDITOR_SECRET');ui.document.querySelector('.library-card').click();await flush();assert.equal(ui.document.querySelector('.library-prose strong').textContent,'Текст світу');assert.equal(ui.document.body.textContent.includes('WORLD_EDITOR_SECRET'),false);ui.library.dispose();f.DB.db.close();
 });
