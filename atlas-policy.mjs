@@ -27,7 +27,7 @@ export async function policy(ctx,access){
 export async function placeProjection(ctx,access,row){
  const p=await policy(ctx,access),mask=p.place(row.id);if(!mask)fail('Місце недоступне.',404);if(access.owner)return {...row,capabilities:decodeCaps(mask)};
  const result={id:row.id,parent_id:row.parent_id,world_id:row.world_id,capabilities:decodeCaps(mask)};
- if(mask&CAP.marker)Object.assign(result,{type:row.type,sort_order:row.sort_order});
+ if(mask&CAP.marker)Object.assign(result,{type:row.type,sort_order:row.sort_order,location_kind:row.location_kind||'other'});
  if(mask&CAP.name)result.title=row.title;
  if(mask&CAP.description)Object.assign(result,{summary:row.summary,description:row.description,atmosphere:row.atmosphere});
  if(mask&CAP.map)result.map_file_id=row.map_file_id;

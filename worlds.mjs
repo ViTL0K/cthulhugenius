@@ -1,3 +1,4 @@
+import {ensureEditor,LOCATION_KINDS} from './world-editor-schema.mjs';
 import {ensureContinuity} from './world-continuity-schema.mjs';
 import {ensureAtlas} from './atlas-schema.mjs';
 import {handleAtlas} from './atlas.mjs';
@@ -67,18 +68,20 @@ async function detail(ctx,access,place){
  const materials=mask&CAP.material?await materialLinks(ctx,access,place):[];
  if(mask&CAP.material){const docs=(await ctx.db.prepare('SELECT c.id,c.title,substr(c.body,1,180) AS body FROM world_place_documents d JOIN world_library_cards c ON c.id=d.material_id WHERE d.place_id=? ORDER BY d.sort_order,c.id').bind(place.id).all()).results;for(const doc of docs){const m=p.material(doc.id);if(m&CAP.material)materials.push({id:doc.id,scope:'world',...(m&CAP.name?{title:doc.title}:{}),excerpt:doc.body.slice(0,180),url:'/api/migration/worlds/'+access.world.id+'/library/cards/'+doc.id+(access.game?'?game_id='+access.game:'')});}}
  if(!access.owner){if(!maps.map)delete fields.map_file_id;else fields.map_file_id=maps.map.id;}
- return {...fields,archived:!!(await ctx.db.prepare('SELECT archived FROM world_place_archives WHERE place_id=?').bind(place.id).first())?.archived,...maps,images:[...extraImages.map(file=>({id:file.id,width:file.width,height:file.height,url:'/api/migration/worlds/'+access.world.id+'/atlas/assets/'+file.id+(access.game?'?game_id='+access.game:''),...(mask&CAP.name?{name:file.name}:{})})),...images.map(file=>{const dto=fileDTO(file,access.game);if(!(mask&CAP.name))delete dto.name;return dto;})],materials};
+ return {...fields,location_kind:(mask&CAP.marker)?(await ctx.db.prepare('SELECT location_kind FROM world_place_details WHERE place_id=?').bind(place.id).first())?.location_kind||'other':undefined,archived:!!(await ctx.db.prepare('SELECT archived FROM world_place_archives WHERE place_id=?').bind(place.id).first())?.archived,...maps,images:[...extraImages.map(file=>({id:file.id,storage:'asset',created_at:file.created_at,width:file.width,height:file.height,url:'/api/migration/worlds/'+access.world.id+'/atlas/assets/'+file.id+(access.game?'?game_id='+access.game:''),...(mask&CAP.name?{name:file.name}:{})})),...images.map(file=>{const dto={...fileDTO(file,access.game),storage:'legacy'};if(!(mask&CAP.name))delete dto.name;return dto;})],materials};
 }
 async function publicWorld(ctx,access){if(access.owner)return worldDTO(access.world,true);const p=await policy(ctx,access),result={id:access.world.id,capabilities:decodeCaps(p.root)};if(p.root&CAP.name)result.title=access.world.title;if(p.root&CAP.description){result.summary=access.world.summary;result.era=access.world.era;}return result;}
 
 async function validatePlace(ctx,access,data,current=null){
- keys(data,['revision','parent_id','type','title','summary','description','atmosphere','map_file_id','sort_order','status','visibility','image_ids','material_ids']);
+ keys(data,['revision','parent_id','type','title','summary','description','atmosphere','map_file_id','sort_order','status','visibility','image_ids','material_ids','asset_image_ids','location_kind']);
  const row={...(current||{parent_id:null,type:'location',title:'',summary:'',description:'',atmosphere:'',map_file_id:null,sort_order:0,status:'draft',visibility:'hidden'}),...data};
  row.title=text(row.title,150,true);for(const [key,max]of [['summary',1000],['description',30000],['atmosphere',500]])row[key]=text(row[key],max);
  choices(row.type,['region','country','city','location','interior','other']);choices(row.status,['draft','ready']);choices(row.visibility,['hidden','public']);
  if(!Number.isSafeInteger(row.sort_order)||Math.abs(row.sort_order)>1000000)fail('Перевір порядок відображення.');
  if(row.parent_id!==null){id(row.parent_id);if(!await placeRow(ctx.db,access.world.id,row.parent_id))fail('Батьківське місце належить іншому світу або недоступне.');}
  if(row.map_file_id!==null){id(row.map_file_id);if(!await ctx.db.prepare('SELECT id FROM world_files WHERE world_id=? AND id=?').bind(access.world.id,row.map_file_id).first())fail('Карта має належати цьому світу.');}
+ if(data.location_kind!==undefined&&!LOCATION_KINDS.includes(data.location_kind))fail('Невідомий тип локації.');
+ if(data.asset_image_ids!==undefined){row.asset_image_ids=ids(data.asset_image_ids,12);const found=(await ctx.db.prepare("SELECT id FROM atlas_assets WHERE world_id=? AND state='ready' AND type IN ('image/png','image/jpeg','image/webp') AND id IN (SELECT value FROM json_each(?))").bind(access.world.id,JSON.stringify(row.asset_image_ids)).all()).results;if(found.length!==row.asset_image_ids.length)fail('Зображення іншого світу недоступне.');}
  if(data.image_ids!==undefined){row.image_ids=ids(data.image_ids,12);if(row.image_ids.length){const found=(await ctx.db.prepare('SELECT id FROM world_files WHERE world_id=? AND id IN ('+row.image_ids.map(()=>'?').join(',')+')').bind(access.world.id,...row.image_ids).all()).results;if(found.length!==row.image_ids.length)fail('Зображення має належати цьому світу.');}}
  if(data.material_ids!==undefined){row.material_ids=ids(data.material_ids,30);if(row.material_ids.length){const found=(await ctx.db.prepare('SELECT id,game_id FROM room_material_cards WHERE id IN ('+row.material_ids.map(()=>'?').join(',')+')').bind(...row.material_ids).all()).results;if(found.length!==row.material_ids.length||found.some(card=>!ctx.members.some(m=>m.game_id===card.game_id&&m.role==='keeper')))fail('Обери матеріали з бібліотеки своїх пригод.',403);}}
  return row;
@@ -94,10 +97,11 @@ async function savePlace(ctx,access,request,placeId){
  if(current){const expected=revision(data.revision);first=db.prepare('UPDATE world_places SET '+fields.map(key=>key+'=?').join(',')+',revision=revision+1,updated_at=?,write_token=? WHERE id=? AND world_id=? AND revision=? AND '+exists).bind(...args,stamp,token,newId,access.world.id,expected,access.world.id,ctx.user.id);}
  else{first=db.prepare('INSERT INTO world_places(id,world_id,'+fields.join(',')+',created_at,updated_at,write_token) SELECT '+Array(fields.length+5).fill('?').join(',')+' WHERE '+exists).bind(newId,access.world.id,...args,stamp,stamp,token,access.world.id,ctx.user.id);}
  const guard='EXISTS(SELECT 1 FROM world_places WHERE id=? AND write_token=?)',guardArgs=[newId,token],statements=[first];
- for(const [key,table,column]of [['image_ids','world_place_images','file_id'],['material_ids','world_place_materials','card_id']])if(row[key]!==undefined){
+ for(const [key,table,column]of [['image_ids','world_place_images','file_id'],['material_ids','world_place_materials','card_id'],['asset_image_ids','world_place_asset_images','asset_id']])if(row[key]!==undefined){
   statements.push(db.prepare('DELETE FROM '+table+' WHERE place_id=? AND '+guard).bind(newId,...guardArgs));
   for(const [i,linked]of row[key].entries())statements.push(db.prepare('INSERT INTO '+table+'(world_id,place_id,'+column+',sort_order) SELECT ?,?,?,? WHERE '+guard).bind(access.world.id,newId,linked,i,...guardArgs));
  }
+ if(data.location_kind!==undefined)statements.push(db.prepare('INSERT INTO world_place_details(world_id,place_id,location_kind,updated_at) SELECT ?,?,?,? WHERE '+guard+' ON CONFLICT(place_id) DO UPDATE SET location_kind=excluded.location_kind,updated_at=excluded.updated_at').bind(access.world.id,newId,data.location_kind,stamp,...guardArgs));
  statements.push(db.prepare('UPDATE worlds SET revision=revision+1,updated_at=? WHERE id=? AND '+guard).bind(stamp,access.world.id,...guardArgs));const results=await db.batch(statements);changed(results[0]);
  return json({place:await detail(ctx,access,await placeRow(db,access.world.id,newId))},current?200:201);
 }
@@ -135,7 +139,7 @@ async function assetAccess(db,access,fileId,ctx){
 }
 
 async function handleWorldsInner(request,ctx,url){
- await ensureMaterialLibrary(ctx.db);await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureContinuity(ctx.db);
+ await ensureMaterialLibrary(ctx.db);await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureContinuity(ctx.db);await ensureEditor(ctx.db);
  try{
   const parts=url.pathname.slice('/api/migration/worlds'.length).split('/').filter(Boolean),db=ctx.db;
   if(!parts.length){
@@ -177,7 +181,7 @@ async function handleWorldsInner(request,ctx,url){
   if(parts[1]==='places'){
    if(parts.length===2&&request.method==='GET'){
     const page=pageNumber(url),parent=url.searchParams.get('parent_id'),all=access.owner&&url.searchParams.get('all')==='1';if(parent)await visiblePlace(db,access,await placeRow(db,worldId,parent),ctx);
-    const cols='p.id,p.world_id,p.parent_id,p.type,p.title,p.summary,p.atmosphere,p.map_file_id,p.sort_order,p.status,p.visibility,p.revision,p.created_at,p.updated_at,COALESCE((SELECT archived FROM world_place_archives a WHERE a.place_id=p.id),0) AS archived';
+    const cols=`p.id,p.world_id,p.parent_id,p.type,p.title,p.summary,p.atmosphere,p.map_file_id,p.sort_order,p.status,p.visibility,p.revision,p.created_at,p.updated_at,COALESCE((SELECT archived FROM world_place_archives a WHERE a.place_id=p.id),0) AS archived,COALESCE((SELECT location_kind FROM world_place_details d WHERE d.place_id=p.id),'other') AS location_kind`;
     const query=(url.searchParams.get('q')||'').toLocaleLowerCase().slice(0,150),p=await policy(ctx,access);
     const rows=(await db.prepare('SELECT '+cols+' FROM world_places p WHERE world_id=? '+(all?'':'AND parent_id IS ? ')+'ORDER BY sort_order,title,id LIMIT 5000').bind(worldId,...(all?[]:[parent||null])).all()).results,visible=[];
     for(const row of rows){const mask=p.place(row.id);if(!(mask&CAP.marker))continue;const projected=await placeProjection(ctx,access,row);delete projected.description;delete projected.write_token;if(query&&!((projected.title||'')+' '+(projected.summary||'')).toLocaleLowerCase().includes(query))continue;visible.push(projected);}

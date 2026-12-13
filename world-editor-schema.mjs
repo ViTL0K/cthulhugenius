@@ -1,0 +1,4 @@
+// Additive place categories for the guided editor; country/city hierarchy remains unchanged.
+export const LOCATION_KINDS=['other','airport','port','station','library','park','hospital','police','city_hall','shop','hotel','house'];
+export const editorDDL=[`CREATE TABLE IF NOT EXISTS world_place_details(world_id TEXT NOT NULL,place_id TEXT PRIMARY KEY,location_kind TEXT NOT NULL DEFAULT 'other' CHECK(location_kind IN ('other','airport','port','station','library','park','hospital','police','city_hall','shop','hotel','house')),updated_at TEXT NOT NULL,FOREIGN KEY(world_id,place_id) REFERENCES world_places(world_id,id) ON DELETE CASCADE)`];
+const pending=new WeakMap();export function ensureEditor(db){if(!pending.has(db))pending.set(db,db.batch(editorDDL.map(sql=>db.prepare(sql))).catch(e=>{pending.delete(db);throw e;}));return pending.get(db);}

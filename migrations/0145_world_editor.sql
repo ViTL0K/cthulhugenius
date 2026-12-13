@@ -1,0 +1,2 @@
+-- Release 145. Additive D1 migration after 0143; mirrored from world-editor-schema.mjs.
+CREATE TABLE IF NOT EXISTS world_place_details(world_id TEXT NOT NULL,place_id TEXT PRIMARY KEY,location_kind TEXT NOT NULL DEFAULT 'other' CHECK(location_kind IN ('other','airport','port','station','library','park','hospital','police','city_hall','shop','hotel','house')),updated_at TEXT NOT NULL,FOREIGN KEY(world_id,place_id) REFERENCES world_places(world_id,id) ON DELETE CASCADE);
