@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS campaign_object_display(object_id TEXT PRIMARY KEY REFERENCES campaign_objects(id) ON DELETE CASCADE,campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,display_role TEXT NOT NULL DEFAULT 'standard' CHECK(display_role IN('standard','center','accent')),clue_number INTEGER CHECK(clue_number BETWEEN 1 AND 15),UNIQUE(campaign_id,clue_number));
+CREATE UNIQUE INDEX IF NOT EXISTS campaign_one_center ON campaign_object_display(campaign_id) WHERE display_role='center';
+CREATE TRIGGER IF NOT EXISTS campaign_display_scope BEFORE INSERT ON campaign_object_display BEGIN SELECT RAISE(ABORT,'CAMPAIGN_DISPLAY_SCOPE') WHERE NOT EXISTS(SELECT 1 FROM campaign_objects WHERE id=NEW.object_id AND campaign_id=NEW.campaign_id); END;
