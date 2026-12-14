@@ -1,3 +1,4 @@
+import {siteRelease} from './site-release.mjs';
 import {databaseErrorCode,databaseRecovery,safeDatabaseDetail} from './database-errors.mjs';
 import { handleGoogleAuth } from './google-auth.mjs';
 import { handleRooms } from './rooms.mjs';
@@ -12,7 +13,7 @@ export default {
       try{await env.DB.prepare('SELECT 1 AS ok FROM site_users LIMIT 1').first();return Response.json({ok:true,component:'database'},{headers});}
       catch(error){const code=databaseErrorCode(error)||'DATABASE_ERROR';return Response.json({ok:false,component:'database',code,...databaseRecovery(code),...(code==='DATABASE_ERROR'?{detail:safeDatabaseDetail(error)}:{})},{status:503,headers});}
     })();
-    if (url.pathname === '/api/site-version') return Response.json({version:env.CF_VERSION_METADATA?.id||'2026-12-06-portal-123'},{headers:{'Cache-Control':'no-store'}});
+    if (url.pathname === '/api/site-version') return Response.json({version:env.CF_VERSION_METADATA?.id||'release-'+siteRelease.release,...siteRelease},{headers:{'Cache-Control':'no-store'}});
     if (url.pathname.startsWith('/api/migration/auth/')) return handleGoogleAuth(request, env);
     if (url.pathname === '/api/migration/rooms' || url.pathname.startsWith('/api/migration/rooms/')) {
       return handleRooms(request, env.DB, url, env);
