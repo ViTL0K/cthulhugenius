@@ -1,3 +1,4 @@
+import {campaignMaterialUsed} from './campaign-schema.mjs';
 import {materialSnapshot} from './world-history.mjs';
 // Same content validator, block writer and browser editor as adventure materials.
 import {validateMaterial,materialContentChanges,materialFields,clean} from './material-library.mjs';
@@ -52,7 +53,7 @@ export async function handleWorldLibrary(request,ctx,access,parts,url){
   if(current)statements.push(db.prepare('UPDATE world_library_cards SET '+materialFields.map(k=>k+'=?').join(',')+',revision=revision+1,updated_at=? WHERE id=? AND world_id=? AND revision=?').bind(...materialFields.map(k=>card[k]),stamp,key,w,current.revision));const saveIndex=statements.length-1;statements.push(...materialSnapshot(db,w,key,current?current.revision+1:1),bump(db,w));const result=await db.batch(statements);if(current)changed(result[saveIndex]);ctx.atlasPolicies?.clear();return json({card:await worldCardDTO(ctx,access,await worldCard(ctx,access,key))},current?200:201);
  }
  if(parts[0]==='cards'&&parts.length===2&&request.method==='DELETE'){
-  const a=await body(request);keys(a,['revision']);const used=await db.prepare('SELECT place_id FROM world_place_documents WHERE material_id=? UNION ALL SELECT record_id FROM world_record_materials WHERE material_id=? UNION ALL SELECT g.record_id FROM world_record_materials g JOIN world_material_versions v ON v.material_id=g.material_id WHERE v.material_id=? LIMIT 1').bind(id(parts[1]),parts[1],parts[1],parts[1]).first();if(used)fail('Матеріал використовується. Спочатку прибери посилання.',409);const result=await db.batch([db.prepare('DELETE FROM world_library_cards WHERE id=? AND world_id=? AND revision=?').bind(parts[1],w,integer(a.revision,1,Number.MAX_SAFE_INTEGER)),bump(db,w)]);changed(result[0]);return json({ok:true});
+  const a=await body(request);keys(a,['revision']);if(await campaignMaterialUsed(db,'world',parts[1]))fail('Матеріал використовується на дошці кампанії. Спочатку від’єднайте його від слотів.',409);const used=await db.prepare('SELECT place_id FROM world_place_documents WHERE material_id=? UNION ALL SELECT record_id FROM world_record_materials WHERE material_id=? UNION ALL SELECT g.record_id FROM world_record_materials g JOIN world_material_versions v ON v.material_id=g.material_id WHERE v.material_id=? LIMIT 1').bind(id(parts[1]),parts[1],parts[1],parts[1]).first();if(used)fail('Матеріал використовується. Спочатку прибери посилання.',409);const result=await db.batch([db.prepare('DELETE FROM world_library_cards WHERE id=? AND world_id=? AND revision=?').bind(parts[1],w,integer(a.revision,1,Number.MAX_SAFE_INTEGER)),bump(db,w)]);changed(result[0]);return json({ok:true});
  }
  fail('Метод недоступний.',405);
 }

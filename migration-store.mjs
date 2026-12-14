@@ -1,3 +1,5 @@
+import {handleCampaigns} from './campaigns.mjs';
+import {assertCampaignLaunch} from './campaign-gate.mjs';
 import {heroRpc,syncPersonalHero} from './personal-heroes.mjs';
 import {handleWorlds} from './worlds.mjs';
 import {fileChunks,readChunkedFile} from './file-storage.mjs';
@@ -191,7 +193,7 @@ async function rpc(ctx,name,a,request,env){
     const result=await put(ctx,'game_character_sheets',{...row,players_visible:a.visible,updated_at:now()});await event(ctx,row.game_id,'character-sheet-access-updated');return {id:result.id,players_visible:result.players_visible};
   }
   const game=a.target_game;const m=access(ctx,game);
-  if(['get_tabletop_state','set_tabletop_background','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','set_evidence_background','get_evidence_background','move_evidence_sector','set_evidence_link_style','bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name))return tabletopRpc(ctx,name,a);
+  if(['get_tabletop_state','set_tabletop_background','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','set_evidence_background','get_evidence_background','move_evidence_sector','set_evidence_link_style','bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name)){await assertCampaignLaunch(ctx.db,ctx.user.id,game);return tabletopRpc(ctx,name,a);}
   if(['set_game_archived','update_game_details'].includes(name)){
     const owner=await ctx.db.prepare('SELECT keeper_id FROM games WHERE id=?').bind(game).first();if(m.role!=='keeper'||ctx.role!=='admin'&&owner?.keeper_id!==ctx.user.id)fail('Пригодою керує її власник.',403);
     if(name==='set_game_archived'){if(typeof a.archived!=='boolean')fail('Перевір стан архіву.');await ensureRoomSchema(ctx.db);await ctx.db.prepare('INSERT INTO game_lifecycle(game_id,archived) VALUES(?,?) ON CONFLICT(game_id) DO UPDATE SET archived=excluded.archived').bind(game,Number(a.archived)).run();}
@@ -442,6 +444,7 @@ export async function handleMigration(request,env){
       return json({quotes:results.map(r=>JSON.parse(r.data)).map(r=>({id:r.id,text:r.quote_text,author:r.author||'',date:r.quote_date||''}))});
     }
     const ctx=await context(request,env);
+    if(url.pathname==='/api/migration/campaigns'||url.pathname.startsWith('/api/migration/campaigns/'))return await handleCampaigns(request,ctx,url);
     if(url.pathname==='/api/migration/worlds'||url.pathname.startsWith('/api/migration/worlds/'))return await handleWorlds(request,ctx,url);
     if(url.pathname.startsWith('/api/migration/library/'))return await handleMaterialLibrary(request,ctx,url);
     if(url.pathname.startsWith('/api/migration/admin/'))return await adminApi(ctx,request,url,env);

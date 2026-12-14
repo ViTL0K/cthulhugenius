@@ -1,0 +1,25 @@
+// Campaigns are persistent world scopes, never scene IDs. Additive and retryable.
+export const campaignDDL=[
+ `CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY,world_id TEXT NOT NULL REFERENCES worlds(id) ON DELETE RESTRICT,title TEXT NOT NULL,settings TEXT NOT NULL DEFAULT '{}',background_asset TEXT REFERENCES atlas_assets(id) ON DELETE RESTRICT,revision INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)`,
+ `CREATE INDEX IF NOT EXISTS campaigns_final ON campaigns(json_extract(settings,'$.final_game'))`,
+ `CREATE INDEX IF NOT EXISTS campaigns_world ON campaigns(world_id,updated_at,id)`,
+ `CREATE TABLE IF NOT EXISTS campaign_members(campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES site_users(id) ON DELETE RESTRICT,PRIMARY KEY(campaign_id,user_id))`,
+ `CREATE INDEX IF NOT EXISTS campaign_user ON campaign_members(user_id,campaign_id)`,
+ `CREATE TABLE IF NOT EXISTS campaign_games(campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,game_id TEXT NOT NULL REFERENCES games(id) ON DELETE RESTRICT,outcome TEXT NOT NULL DEFAULT 'pending' CHECK(outcome IN('pending','success','failure')),PRIMARY KEY(campaign_id,game_id))`,
+ `CREATE TABLE IF NOT EXISTS campaign_secrets(campaign_id TEXT PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,answer TEXT NOT NULL DEFAULT '')`,
+ `CREATE TABLE IF NOT EXISTS campaign_objects(id TEXT PRIMARY KEY,campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN('slot','group','note','conclusion')),title TEXT NOT NULL,body TEXT NOT NULL DEFAULT '',x REAL NOT NULL,y REAL NOT NULL,w REAL NOT NULL,h REAL NOT NULL,group_id TEXT REFERENCES campaign_objects(id) ON DELETE RESTRICT,material_scope TEXT CHECK(material_scope IN('world','room')),world_material_id TEXT REFERENCES world_library_cards(id) ON DELETE RESTRICT,room_material_id TEXT REFERENCES room_material_cards(id) ON DELETE RESTRICT,source_game TEXT REFERENCES games(id) ON DELETE RESTRICT,adventure_id TEXT REFERENCES games(id) ON DELETE RESTRICT,state TEXT NOT NULL DEFAULT 'hidden' CHECK(state IN('hidden','placeholder','open')),locked INTEGER NOT NULL DEFAULT 0,player_writable INTEGER NOT NULL DEFAULT 0,created_by TEXT NOT NULL REFERENCES site_users(id),revision INTEGER NOT NULL DEFAULT 1,updated_at TEXT NOT NULL)`,
+ `CREATE INDEX IF NOT EXISTS campaign_object_board ON campaign_objects(campaign_id,kind,id)`,
+ `CREATE INDEX IF NOT EXISTS campaign_world_material ON campaign_objects(world_material_id)`,
+ `CREATE INDEX IF NOT EXISTS campaign_room_material ON campaign_objects(room_material_id)`,
+ `CREATE TABLE IF NOT EXISTS campaign_links(id TEXT PRIMARY KEY,campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,from_id TEXT NOT NULL REFERENCES campaign_objects(id) ON DELETE CASCADE,to_id TEXT NOT NULL REFERENCES campaign_objects(id) ON DELETE CASCADE,color TEXT NOT NULL DEFAULT '#b91c1c',direction TEXT NOT NULL DEFAULT 'none',label TEXT NOT NULL DEFAULT '',visible INTEGER NOT NULL DEFAULT 0,label_visible INTEGER NOT NULL DEFAULT 0,origin TEXT NOT NULL CHECK(origin IN('prepared','hypothesis')),created_by TEXT NOT NULL REFERENCES site_users(id),revision INTEGER NOT NULL DEFAULT 1)`,
+ `CREATE INDEX IF NOT EXISTS campaign_link_board ON campaign_links(campaign_id,id)`,
+ `CREATE TRIGGER IF NOT EXISTS campaign_group_insert BEFORE INSERT ON campaign_objects WHEN NEW.group_id IS NOT NULL BEGIN SELECT RAISE(ABORT,'CAMPAIGN_GROUP') WHERE NOT EXISTS(SELECT 1 FROM campaign_objects WHERE id=NEW.group_id AND campaign_id=NEW.campaign_id AND kind='group') OR NEW.kind='group'; END`,
+ `CREATE TRIGGER IF NOT EXISTS campaign_group_update BEFORE UPDATE OF group_id,campaign_id,kind ON campaign_objects WHEN NEW.group_id IS NOT NULL BEGIN SELECT RAISE(ABORT,'CAMPAIGN_GROUP') WHERE NOT EXISTS(SELECT 1 FROM campaign_objects WHERE id=NEW.group_id AND campaign_id=NEW.campaign_id AND kind='group') OR NEW.kind='group'; END`,
+ `CREATE TRIGGER IF NOT EXISTS campaign_link_insert BEFORE INSERT ON campaign_links BEGIN SELECT RAISE(ABORT,'CAMPAIGN_LINK') WHERE NEW.from_id=NEW.to_id OR (SELECT COUNT(*) FROM campaign_objects WHERE campaign_id=NEW.campaign_id AND id IN(NEW.from_id,NEW.to_id))<>2; END`
+];
+const pending=new WeakMap();export function ensureCampaignSchema(db){if(!pending.has(db))pending.set(db,db.batch(campaignDDL.map(s=>db.prepare(s))).catch(e=>{pending.delete(db);throw e;}));return pending.get(db);}
+export async function campaignMaterialUsed(db,scope,key){
+ if(!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='campaign_objects'").first())return false;
+ const table=scope==='world'?'world_library_cards':'room_material_cards',field=scope==='world'?'world_material_id':'room_material_id';
+ return !!await db.prepare(`WITH RECURSIVE descendants(id) AS (SELECT id FROM ${table} WHERE id=? UNION ALL SELECT c.id FROM ${table} c JOIN descendants d ON c.parent_id=d.id) SELECT 1 AS ok FROM campaign_objects WHERE ${field} IN(SELECT id FROM descendants) LIMIT 1`).bind(key).first();
+}

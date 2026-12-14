@@ -6,16 +6,18 @@
   const buttons=new Map(),key=()=>['cth-world-view-143',scope,world?.id].join(':'),currentScope=()=>state.userId+':'+state.gameId;
   function save(){if(world)try{storage.setItem(key(),JSON.stringify(local));}catch{}}
   function load(){local={place:null,path:[],views:{}};try{const old=JSON.parse(storage.getItem(key())||'null');if(old&&Array.isArray(old.path)&&old.path.length<=30&&old.views&&typeof old.views==='object'){local={place:typeof old.place==='string'?old.place:null,path:old.path.filter(p=>p&&typeof p.id==='string'&&typeof p.title==='string'),views:old.views};}}catch{}}
-  function cancel(){mapCleanup();mapCleanup=()=>{};generation++;panDrag=null;controller?.abort();controller=null;clearTimeout(saveTimer);save();}
+  function cancel(){panel.querySelector('.campaign-workspace')?.dispose?.();mapCleanup();mapCleanup=()=>{};generation++;panDrag=null;controller?.abort();controller=null;clearTimeout(saveTimer);save();}
   const valid=token=>active&&token===generation&&scope===currentScope();
   async function api(path,signal){const cached=cache.get(path),r=await fetch(path,{credentials:'same-origin',cache:'no-cache',headers:cached?{'If-None-Match':cached.etag}:{},signal});if(r.status===304&&cached)return cached.data;const data=await r.json();if(!r.ok){cache.delete(path);throw Error(data.error?.message||data.error||'Дані недоступні.');}const etag=r.headers.get('ETag');if(etag){cache.set(path,{etag,data});if(cache.size>20)cache.delete(cache.keys().next().value);}return data;}
   const button=(text,fn)=>{const n=make('button',text,'btn');n.type='button';n.onclick=fn;return n;};
   async function select(next){
+   if(panel.querySelector('.campaign-workspace')?.canLeave?.()===false)return;
    if(next==='board'||next==='case'){cancel();active=false;panel.hidden=true;view=next;for(const [k,b]of buttons)b.setAttribute('aria-current',k===next?'page':'false');(next==='board'?onBoard:onCase)();return;}
    cancel();onActivate();active=true;view=next;panel.hidden=false;for(const [k,b]of buttons)b.setAttribute('aria-current',k===view?'page':'false');const token=generation;controller=new AbortController();const signal=controller.signal;panel.replaceChildren(make('p','Завантаження…'));const nextScope=currentScope();if(scope!==nextScope){scope=nextScope;world=null;local={place:null,path:[],views:{}};cache.clear();}
    try{
     const data=await api('/api/migration/worlds?game_id='+encodeURIComponent(state.gameId),signal);if(!valid(token))return;if(!data.world){panel.replaceChildren(make('p','До пригоди ще не прив’язано світ.'));return;}if(world?.id!==data.world.id){world=data.world;load();}else world=data.world;
     const base='/api/migration/worlds/'+world.id,context='game_id='+encodeURIComponent(state.gameId);
+    if(view==='campaign'){await window.openCampaignBoards({worldId:world.id,userId:state.userId,gameId:state.gameId,mount:panel});return;}
     if(view==='travel'){const data=await api(base+'/atlas/routes?'+context+'&page=0',signal);if(!valid(token))return;panel.replaceChildren(make('h3','Подорожі'));await routes(base,context,0,data,token,signal);return;}
     await place(base,context,token,signal);
    }catch(error){if(!valid(token)||error.name==='AbortError')return;local.place=null;local.path=[];save();panel.replaceChildren(make('p',error.message),button('До карти світу',()=>select('atlas')));onError(error.message);}
@@ -70,7 +72,7 @@
    return objects=>interactions.add(objects);
 
   }
-  for(const [k,label]of [['atlas','Карта світу'],['directory','Міста й місця'],['travel','Подорожі'],['case','Матеріали справи'],['board','Дошка']]){const b=button(label,()=>void select(k));buttons.set(k,b);nav.append(b);}
-  return {open:select,navigate(id,path=[]){local.place=id;local.path=path;save();return select('directory');},hide(next=null){cancel();active=false;panel.hidden=true;for(const [k,b]of buttons)b.setAttribute('aria-current',k===next?'page':'false');},dispose(){cancel();active=false;cache.clear();panel.remove();nav.remove();}};
+  for(const [k,label]of [['atlas','Карта світу'],['directory','Міста й місця'],['travel','Подорожі'],['case','Матеріали справи'],['board','Дошка'],['campaign','Дошка кампанії']]){const b=button(label,()=>void select(k));buttons.set(k,b);nav.append(b);}
+  return {canLeave:()=>panel.querySelector('.campaign-workspace')?.canLeave?.()!==false,open:select,navigate(id,path=[]){local.place=id;local.path=path;save();return select('directory');},hide(next=null){cancel();active=false;panel.hidden=true;for(const [k,b]of buttons)b.setAttribute('aria-current',k===next?'page':'false');},dispose(){cancel();active=false;cache.clear();panel.remove();nav.remove();}};
  };
 })();

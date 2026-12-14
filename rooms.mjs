@@ -1,3 +1,4 @@
+import {assertCampaignLaunch} from './campaign-gate.mjs';
 import { accountRole } from './site-account.mjs';
 import { sessionUser } from './google-auth.mjs';
 
@@ -59,6 +60,7 @@ async function joinRoom(db, user, data) {
   if(attempts.attempts>10)return json({error:'Забагато спроб. Спробуй приєднатися через хвилину.'},429);
   const game = await db.prepare('SELECT g.id,COALESCE(l.archived,0) AS archived FROM games g LEFT JOIN game_lifecycle l ON l.game_id=g.id WHERE g.room_code = ?').bind(code).first();
   if (!game) return json({error: 'Кімнату за цим кодом не знайдено.'}, 404);
+  await assertCampaignLaunch(db,user.id,game.id);
   if(game.archived)return json({error:'Цю пригоду архівовано. Попроси ведучого відновити її.'},410);
   const requestedName=data?.player_name;if(requestedName!==undefined&&typeof requestedName!=='string')return json({error:'Перевір ім’я гравця.'},400);const displayName=typeof requestedName==='string'?requestedName.trim():memberName(user);if(!displayName||Array.from(displayName).length>24||/[\x00-\x1f]/.test(displayName))return json({error:'Вкажи ім’я від 1 до 24 символів.'},400);
   await db.prepare(
@@ -224,6 +226,7 @@ export async function handleRooms(request, db, url, env={}) {
     }
     return json({error: 'Сторінку не знайдено.'}, 404);
   } catch(error) {
+    if(error.status>=400&&error.status<500)return json({error:error.message},error.status);
     return json({error: 'Не вдалося виконати запит до кімнат. Спробуй ще раз.'}, 503);
   }
 }

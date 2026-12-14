@@ -1,3 +1,4 @@
+import {campaignMaterialUsed} from './campaign-schema.mjs';
 const roots=new WeakMap();
 const json=data=>Response.json(data,{headers:{'Cache-Control':'no-store'}});
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
@@ -163,7 +164,7 @@ export async function handleMaterialLibrary(request,ctx,url){
  if(cardMatch&&['PUT','DELETE'].includes(request.method)){
   const row=await getCard(db,game,cardMatch[1]);if(!row)fail('Картку не знайдено.',404);
   const data=await request.json();if(data.revision!==row.revision)fail('Картка вже змінена в іншому вікні. Онови її та повтори редагування.',409);
-  if(request.method==='DELETE'){const result=await db.batch([db.prepare('DELETE FROM room_material_cards WHERE id=? AND game_id=? AND revision=?').bind(row.id,game,data.revision),bump(db,game)]);if(!result[0].meta.changes)fail('Картка змінилася. Онови список.',409);return json({ok:true});}
+  if(request.method==='DELETE'){if(await campaignMaterialUsed(db,'room',row.id))fail('Матеріал використовується на дошці кампанії. Спочатку від’єднайте його від слотів.',409);const result=await db.batch([db.prepare('DELETE FROM room_material_cards WHERE id=? AND game_id=? AND revision=?').bind(row.id,game,data.revision),bump(db,game)]);if(!result[0].meta.changes)fail('Картка змінилася. Онови список.',409);return json({ok:true});}
   const card=await validateMaterial(db,game,data,row,map),stamp=new Date().toISOString();
   const result=await db.batch([...materialContentChanges(db,row.id,data.revision,data),db.prepare('UPDATE room_material_cards SET '+materialFields.map(f=>f+'=?').join(',')+',revision=revision+1,updated_at=? WHERE id=? AND game_id=? AND revision=?').bind(...materialFields.map(f=>card[f]),stamp,row.id,game,data.revision),bump(db,game)]);
   if(!result.at(-2).meta.changes)fail('Картка змінилася. Онови її перед збереженням.',409);
