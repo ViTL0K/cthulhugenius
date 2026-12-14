@@ -17,7 +17,7 @@
    try{
     const data=await api('/api/migration/worlds?game_id='+encodeURIComponent(state.gameId),signal);if(!valid(token))return;if(!data.world){panel.replaceChildren(make('p','До пригоди ще не прив’язано світ.'));return;}if(world?.id!==data.world.id){world=data.world;load();}else world=data.world;
     const base='/api/migration/worlds/'+world.id,context='game_id='+encodeURIComponent(state.gameId);
-    if(view==='campaign'){await window.openCampaignBoards({worldId:world.id,userId:state.userId,gameId:state.gameId,mount:panel});return;}
+    if(view==='campaign'){panel.replaceChildren();await window.openCampaignBoards({worldId:world.id,userId:state.userId,gameId:state.gameId,mount:panel});return;}
     if(view==='travel'){const data=await api(base+'/atlas/routes?'+context+'&page=0',signal);if(!valid(token))return;panel.replaceChildren(make('h3','Подорожі'));await routes(base,context,0,data,token,signal);return;}
     await place(base,context,token,signal);
    }catch(error){if(!valid(token)||error.name==='AbortError')return;local.place=null;local.path=[];save();panel.replaceChildren(make('p',error.message),button('До карти світу',()=>select('atlas')));onError(error.message);}
