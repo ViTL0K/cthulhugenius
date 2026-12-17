@@ -1,3 +1,4 @@
+import {handleStructure} from './world-structure.mjs';
 import {handleBackup} from './world-backup.mjs';
 import {handleHistory} from './world-history.mjs';
 import {ensureAtlas} from './atlas-schema.mjs';
@@ -10,6 +11,7 @@ import {handleMaterialUses} from './world-library.mjs';
 export async function handleAtlas(request,ctx,access,parts,url){
  await ensureAtlas(ctx.db);
  switch(parts[0]){
+  case'structure':return handleStructure(request,ctx,access,parts.slice(1),url);
   case'backup':return handleBackup(request,ctx,access,parts.slice(1));
   case'history':return handleHistory(request,ctx,access,parts.slice(1),url);
   case'assets':return handleAssets(request,ctx,access,parts.slice(1),url);

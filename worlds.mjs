@@ -1,3 +1,4 @@
+import {ensureStructure} from './world-structure-schema.mjs';
 import {staffPermission,staffDTO,materialPermissions} from './collaboration-access.mjs';
 import {ensurePreviews,previewAsset,placePreview} from './world-preview.mjs';
 import {ensureEditor,LOCATION_KINDS} from './world-editor-schema.mjs';
@@ -144,7 +145,7 @@ export async function assetAccess(db,access,fileId,ctx){
 }
 
 async function handleWorldsInner(request,ctx,url){
- await ensureMaterialLibrary(ctx.db);await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureContinuity(ctx.db);await ensureEditor(ctx.db);await ensurePreviews(ctx.db);
+ await ensureMaterialLibrary(ctx.db);await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureContinuity(ctx.db);await ensureEditor(ctx.db);await ensurePreviews(ctx.db);await ensureStructure(ctx.db);
  try{
   const parts=url.pathname.slice('/api/migration/worlds'.length).split('/').filter(Boolean),db=ctx.db;
   if(!parts.length){
@@ -199,6 +200,7 @@ async function handleWorldsInner(request,ctx,url){
    if(parts.length===4&&parts[3]==='archive'&&request.method==='POST'){
     writable(access);const a=await body(request);keys(a,['revision','archived']);if(typeof a.archived!=='boolean')fail('Некоректний стан архіву.');const key=id(parts[2]),stamp=now(),expected=revision(a.revision),token=crypto.randomUUID();const result=await db.batch([db.prepare('UPDATE world_places SET revision=revision+1,updated_at=?,write_token=? WHERE world_id=? AND id=? AND revision=?').bind(stamp,token,worldId,key,expected),db.prepare('INSERT INTO world_place_archives(world_id,place_id,archived,updated_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM world_places WHERE id=? AND write_token=?) ON CONFLICT(place_id) DO UPDATE SET archived=excluded.archived,updated_at=excluded.updated_at').bind(worldId,key,Number(a.archived),stamp,key,token),db.prepare('UPDATE worlds SET revision=revision+1,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM world_places WHERE id=? AND write_token=?)').bind(stamp,worldId,key,token)]);changed(result[0]);return json({ok:true,revision:expected+1});
    }
+   if(parts.length===3&&request.method==='DELETE'){writable(access);const a=await body(request);keys(a,['revision','children']);if(a.children!=='reject')fail('Для видалення явно оберіть children=reject. Дочірні дані автоматично не видаляються.');const child=await db.prepare('SELECT COUNT(*) AS n FROM world_places WHERE world_id=? AND parent_id=?').bind(worldId,parts[2]).first();if(child.n)fail('Місце містить '+child.n+' дочірніх об’єктів. Перемістіть їх або архівуйте батьківське місце; дані збережено.',409);const result=await db.prepare('DELETE FROM world_places WHERE world_id=? AND id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM world_places child WHERE child.parent_id=world_places.id)').bind(worldId,id(parts[2]),revision(a.revision)).run();changed(result);return json({ok:true});}
    fail('Метод недоступний.',405);
   }
   if(parts[1]==='files'){
