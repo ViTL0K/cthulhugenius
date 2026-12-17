@@ -4,7 +4,7 @@ import {staffPermission,materialPermissions,auditStatement} from './collaboratio
 import {handleCampaigns} from './campaigns.mjs';
 import {assertCampaignLaunch} from './campaign-gate.mjs';
 import {heroRpc,syncPersonalHero} from './personal-heroes.mjs';
-import {handleWorlds} from './worlds.mjs';
+import {handleWorlds,mayOpenWorldCommand} from './worlds.mjs';
 import {fileChunks,readChunkedFile} from './file-storage.mjs';
 import {databaseErrorCode,databaseRecovery,safeDatabaseDetail} from './database-errors.mjs';
 import { saveAccountName } from './account-profile.mjs';
@@ -90,6 +90,7 @@ async function rows(ctx,table,gameScope) {
   if(table==='game_members'){const list=(await ctx.db.prepare('SELECT m.* FROM game_members m WHERE game_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ctx.members.map(m=>m.game_id))).all()).results;for(const m of ctx.members.filter(m=>m.shared)){const own=list.find(r=>r.user_id===ctx.user.id&&r.game_id===m.game_id);if(own)own.role=m.staff.edit?'keeper':'player';else list.push({...m,role:m.staff.edit?'keeper':'player'});}return list;}
   if(!tables.has(table)||['boards','covers','files','rules'].includes(table))fail('Невідомий розділ.',404);
   const data=(await raw(ctx,table,gameScope)).filter(r=>visible(ctx,table,r));
+  if(table==='broadcasts')return (await Promise.all(data.map(async row=>row.event!=='world-view'||await mayOpenWorldCommand(ctx,row.payload,row.game_id)?row:null))).filter(Boolean);
   if(table==='room_messages'){
     // The existing table is retained: old public and direct chat remains readable.
     const found=await ctx.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='migration_room_messages'").first();
@@ -99,6 +100,7 @@ async function rows(ctx,table,gameScope) {
   return data;
 }
 function canWrite(ctx,table,row,op){
+  if(table==='broadcasts'&&row.event==='world-view')fail('Команду відкриття надсилайте через канал кімнати.',403);
   if(table==='feedback'){if(ctx.role==='admin')return;if(op!=='insert'||row.user_id!==ctx.user.id)fail('Запит недоступний.',403);return;}
   if(table==='homepage_quotes'){if(!['admin','keeper'].includes(ctx.role))fail('Потрібні права ведучого.',403);return;}
   if(table==='keeper_access_requests'){if(ctx.role==='admin')return;if(op!=='insert'||row.user_id!==ctx.user.id)fail('Запит недоступний.',403);return;}
@@ -322,6 +324,7 @@ async function realtime(ctx,request,input){
   const game=input.game;access(ctx,game);
   if(input.action==='send'){
     if(!input.event||typeof input.event!=='string'||JSON.stringify(input.payload).length>900000)fail('Некоректна подія.');
+    if(input.event==='world-view'){const p=input.payload,m=member(ctx,game),worldRight=p?.world_id?await staffPermission(ctx,'world',p.world_id):null;if(!(worldRight?.show||(m.shared?m.staff?.show:m.role==='keeper')))fail('Показувати об’єкт усім може ведучий.',403);if(!await mayOpenWorldCommand(ctx,p,game))fail('Об’єкт недоступний у цій пригоді.',404);input.payload={world_id:p.world_id,place_id:p.place_id,view_id:p.view_id||null,command_id:crypto.randomUUID()};}
     if(input.event==='scene-marker')access(ctx,game,true);
     if(input.event==='participant-photo'&&input.payload?.user_id!==ctx.user.id)access(ctx,game,true);
     let payload=input.payload;
@@ -356,7 +359,7 @@ async function realtime(ctx,request,input){
   }
   result.audioCatalog=await raw(ctx,'room_audio_tracks',game);
   result.audioState=(await raw(ctx,'room_audio',game))[0]?.payload||null;
-  result.broadcasts=(await raw(ctx,'broadcasts',game)).filter(r=>visible(ctx,'broadcasts',r));
+  result.broadcasts=[];for(const row of (await raw(ctx,'broadcasts',game)).filter(r=>visible(ctx,'broadcasts',r)))if(row.event!=='world-view'||await mayOpenWorldCommand(ctx,row.payload,game))result.broadcasts.push(row);
   result.presence=(await raw(ctx,'presence',game)).filter(r=>visible(ctx,'presence',r));
   // Bound transient storage; persistent game history is untouched.
   let sweeps=transientSweeps.get(ctx.db);if(!sweeps){sweeps=new Map();transientSweeps.set(ctx.db,sweeps);}
