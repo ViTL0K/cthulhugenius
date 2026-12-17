@@ -4,7 +4,7 @@
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=t(text);return n;};
  const stamp=value=>{const date=new Date(value);return value&&!Number.isNaN(date.getTime())?new Intl.DateTimeFormat(document.documentElement.lang||'uk',{dateStyle:'medium',timeStyle:'short'}).format(date):'';};
  const authored=(tag,text)=>{const n=el(tag);n.textContent=text||'';n.setAttribute('translate','no');return n;};
- window.openWorldAtlas=async({worldId,userId,gameId=null,canEdit=true,initial='maps',material=null,mount=null})=>{
+ window.openWorldAtlas=async({worldId,userId,gameId=null,canEdit=true,initial='maps',initialMap=null,material=null,mount=null})=>{
   const dialog=el(mount?'section':'dialog'),head=el('header'),title=el('h2','Карти й маршрути'),close=el('button','Закрити'),tabs=el('nav'),notice=el('p'),content=el('div');dialog.className='world-manager';notice.setAttribute('role','status');tabs.className='row-actions';content.className='world-manager-content world-atlas-content';tabs.className='world-section-tabs';head.append(title,close);dialog.append(head,tabs,notice,content);(mount||document.body).append(dialog);if(mount){dialog.classList.add('world-embedded-tool');dialog.close=()=>dialog.dispatchEvent(new window.Event('close'));}else dialog.showModal();let seq=0,busy=false,dirty=false,upload=null;
   const valid=token=>dialog.isConnected&&seq===token;
   async function api(path,method='GET',data){const full='/api/migration/worlds/'+worldId+path+(gameId&&!/[?&]game_id=/.test(path)?(path.includes('?')?'&':'?')+'game_id='+encodeURIComponent(gameId):''),r=await fetch(full,{method,cache:'no-store',headers:data===undefined?undefined:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(20000)}),result=await r.json();if(!r.ok)throw Error(result.error?.message||result.error||'Не вдалося виконати запит.');return result;}
@@ -60,6 +60,6 @@
    }chosen.onchange=()=>void run(load);await load();
   }
   for(const [key,label,fn]of [['maps','Карти',maps],['routes','Маршрути',routes],...(canEdit?[['access','Доступи',access],['exploration','Дослідження',exploration],['uses','Використання матеріалів',uses]]:[])]){const tab=button(label,()=>leave(async()=>{for(const node of tabs.children)node.setAttribute('aria-current','false');tab.setAttribute('aria-current','page');await fn();}));tab.setAttribute('aria-current',key===(initial==='uses'?'uses':initial==='access'?'access':'maps')?'page':'false');tabs.append(tab);}
-  await run(initial==='uses'&&canEdit?uses:initial==='access'&&canEdit?access:maps);return dialog;
+  await run(initialMap?()=>mapDetail(initialMap):initial==='uses'&&canEdit?uses:initial==='access'&&canEdit?access:maps);return dialog;
  };
 })();
