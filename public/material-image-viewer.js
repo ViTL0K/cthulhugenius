@@ -2,8 +2,9 @@
 (()=>{
  let active=null;
  window.closeMaterialImage=()=>active?.close();
- window.openMaterialImage=async({src,title='',container=null,onEdit=null})=>{
+ window.openMaterialImage=async({src,title='',container=null,onEdit=null,images=[],index=0})=>{
   active?.close();
+  const photos=images.length?images.filter(p=>p&&typeof p.src==='string'&&p.src):[{src,title}];if(!photos.length)return;let selected=Math.max(0,Math.min(photos.length-1,Number.isInteger(index)?index:0)),loadSequence=0;
   const make=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
   const viewer=make(container?'section':'dialog',undefined,'material-image-viewer');active=viewer;
   const previousFocus=document.activeElement;if(container){viewer.classList.add('material-image-embedded');viewer.setAttribute('role','region');viewer.tabIndex=-1;viewer.open=true;viewer.close=()=>{if(!viewer.open)return;viewer.open=false;cleanup();};}
@@ -34,14 +35,15 @@
   const fitButton=control('Вписати зображення',fit,'Вписати'),original=control('Масштаб 100%',()=>zoom(1),'100%');
   const full=control('Повний екран',async()=>{try{if(document.fullscreenElement===viewer)await document.exitFullscreen?.();else await viewer.requestFullscreen?.();}catch{message.textContent='Повноекранний режим браузера недоступний.';}} ,'⛶');
   full.hidden=!!container||typeof viewer.requestFullscreen!=='function';
+  const previous=control('Попереднє фото',()=>void loadPhoto(selected-1),'←'),next=control('Наступне фото',()=>void loadPhoto(selected+1),'→'),counter=make('span',undefined,'material-image-counter');counter.setAttribute('aria-live','polite');previous.hidden=next.hidden=counter.hidden=photos.length<2;
   const close=control('Закрити зображення',()=>viewer.close(),'×');close.classList.add('material-image-close');
-  if(onEdit)tools.append(control('Редагувати карту',onEdit));tools.append(minus,amount,plus,slider,fitButton,original,full,close);toolbar.append(name,tools);surface.append(picture);viewport.append(surface);viewer.append(toolbar,viewport,message);(container||document.body).append(viewer);if(!container)viewer.showModal();viewer.focus();
+  if(onEdit)tools.append(control('Редагувати карту',onEdit));tools.append(previous,counter,next,minus,amount,plus,slider,fitButton,original,full,close);toolbar.append(name,tools);surface.append(picture);viewport.append(surface);viewer.append(toolbar,viewport,message);(container||document.body).append(viewer);if(!container)viewer.showModal();viewer.focus();
   slider.addEventListener('input',()=>zoom(Number(slider.value)/100));
   viewport.addEventListener('wheel',event=>{if(!naturalWidth)return;event.preventDefault();zoom(scale*Math.exp(-Math.max(-200,Math.min(200,event.deltaY))*.002),{x:event.clientX,y:event.clientY});},{passive:false});
   viewport.addEventListener('pointerdown',event=>{if(event.button!==0||!naturalWidth)return;event.preventDefault();drag={x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};viewport.setPointerCapture?.(event.pointerId);viewport.classList.add('dragging');});
   viewport.addEventListener('pointermove',event=>{if(!drag)return;viewport.scrollLeft=Math.max(0,drag.left-(event.clientX-drag.x));viewport.scrollTop=Math.max(0,drag.top-(event.clientY-drag.y));});
   for(const event of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(event,()=>{drag=null;viewport.classList.remove('dragging');});
-  viewer.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();viewer.close();}else if(event.key==='+'||event.key==='='){event.preventDefault();zoom(scale*1.25);}else if(event.key==='-'){event.preventDefault();zoom(scale/1.25);}else if(event.key==='0'){event.preventDefault();fit();}});
+  viewer.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();viewer.close();}else if((event.key==='ArrowLeft'||event.key==='ArrowRight')&&!['INPUT','TEXTAREA','SELECT'].includes(event.target?.tagName)){event.preventDefault();void loadPhoto(selected+(event.key==='ArrowRight'?1:-1));}else if(event.key==='+'||event.key==='='){event.preventDefault();zoom(scale*1.25);}else if(event.key==='-'){event.preventDefault();zoom(scale/1.25);}else if(event.key==='0'){event.preventDefault();fit();}});
   // Scrollbars can resize the content box during zoom. Only a real viewport
   // border-box resize should refit/recenter; otherwise pan/zoom must stay still.
   let lastWidth=viewport.offsetWidth||viewport.clientWidth,lastHeight=viewport.offsetHeight||viewport.clientHeight;
@@ -49,11 +51,11 @@
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;observer?.observe(viewport);
   function cleanup(){window.removeEventListener?.('resize',resize);observer?.disconnect();if(document.fullscreenElement===viewer)void document.exitFullscreen?.().catch(()=>{});viewer.remove();if(active===viewer)active=null;if(previousFocus?.isConnected)previousFocus.focus();}
   viewer.addEventListener('close',cleanup);
-  try{
-   const source=new Image();source.src=src;await source.decode();
-   if(active!==viewer||!viewer.open)return viewer;
-   naturalWidth=source.naturalWidth;naturalHeight=source.naturalHeight;if(!naturalWidth||!naturalHeight)throw Error('image');picture.src=src;message.textContent='';fit();
-  }catch{if(active===viewer){message.textContent='Не вдалося відкрити зображення.';minus.disabled=plus.disabled=slider.disabled=fitButton.disabled=original.disabled=true;}}
+  async function loadPhoto(position){if(position<0||position>=photos.length)return;selected=position;const photo=photos[selected],token=++loadSequence;naturalWidth=naturalHeight=0;drag=null;viewport.classList.remove('dragging');picture.removeAttribute('src');picture.style.width=picture.style.height='';surface.style.width=surface.style.height='';viewport.scrollLeft=viewport.scrollTop=0;name.textContent=photo.title||title;picture.alt=photo.title||title;counter.textContent=(selected+1)+' із '+photos.length;previous.disabled=selected===0;next.disabled=selected===photos.length-1;message.textContent='Завантажуємо зображення…';minus.disabled=plus.disabled=slider.disabled=fitButton.disabled=original.disabled=true;
+   try{const source=new Image();source.src=photo.src;await source.decode();if(active!==viewer||!viewer.open||token!==loadSequence)return;naturalWidth=source.naturalWidth;naturalHeight=source.naturalHeight;if(!naturalWidth||!naturalHeight)throw Error('image');picture.src=photo.src;message.textContent='';minus.disabled=plus.disabled=slider.disabled=fitButton.disabled=original.disabled=false;fit();}
+   catch{if(active===viewer&&token===loadSequence)message.textContent='Не вдалося відкрити зображення.';}
+  }
+  await loadPhoto(selected);
   return viewer;
  };
 })();
