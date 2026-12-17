@@ -1,7 +1,13 @@
 /* Original portal API adapted to the existing Google session and D1 Worker. */
 (()=>{
   let limited=null;
-  async function request(input,signal){
+  const reads=new Map();
+  function request(input,signal){
+    const read=input.op==='select'||input.kind==='rpc'&&['list_my_games','get_tabletop_state','get_room_state','get_room_announcement','get_room_profiles','get_room_schedule'].includes(input.name);
+    if(!read||signal)return execute(input,signal);
+    const key=JSON.stringify(input);if(!reads.has(key)){const task=execute(input);reads.set(key,task);void task.finally(()=>{if(reads.get(key)===task)reads.delete(key);});}return reads.get(key).then(result=>structuredClone(result));
+  }
+  async function execute(input,signal){
     if(limited&&Date.now()<Date.parse(limited.retry_at))return {data:null,error:limited};
     limited=null;
     try{
@@ -50,11 +56,11 @@
     on(type,filter,callback){this.handlers.push({type,filter,callback});return this;}
     game(){return /[a-f0-9-]{36}/.exec(this.name)?.[0]||this.handlers.map(h=>/game_id=eq\.([a-f0-9-]{36})/.exec(h.filter.filter||'')?.[1]).find(Boolean);}
     async poll(){
-      if(this.closed||this.busy||document.hidden||!this.game())return;this.busy=true;
+      if(this.closed||this.busy||document.hidden||Date.now()<(this.retryAt||0)||!this.game())return;this.busy=true;
       try{
         const tables=[...new Set(this.handlers.filter(h=>h.type==='postgres_changes').map(h=>h.filter.table))];
-        const {data,error}=await request({kind:'realtime',game:this.game(),tables,cursors:this.cursors},this.controller.signal);if(error||this.closed){if(!this.closed){this.ready=false;this.callback?.('CHANNEL_ERROR');}return;}
-        for(const table of tables){const list=data[table]||[];
+        const {data,error}=await request({kind:'realtime',game:this.game(),tables,cursors:this.cursors},this.controller.signal);if(error||this.closed){if(!this.closed){this.failures=(this.failures||0)+1;this.retryAt=Date.now()+Math.min(30000,3500*2**Math.min(this.failures-1,4));this.ready=false;this.callback?.('CHANNEL_ERROR');}return;}
+        this.failures=0;this.retryAt=0;for(const table of tables){const list=data[table]||[];
           if(Number.isSafeInteger(data.cursors?.[table])){
             if(Object.hasOwn(this.cursors,table))for(const row of list)for(const h of this.handlers.filter(h=>h.type==='postgres_changes'&&h.filter.table===table&&(h.filter.event==='*'||h.filter.event==='INSERT')))h.callback({eventType:'INSERT',new:row,old:{}});
             this.cursors[table]=data.cursors[table];continue;
@@ -81,6 +87,7 @@
     presenceState(){return this.presence;}
     async unsubscribe(){this.closed=true;this.controller.abort();clearInterval(this.timer);channels.delete(this);return 'ok';}
   }
+  const reconnect=()=>{if(document.hidden)return;for(const channel of channels){channel.retryAt=0;void channel.poll();}};document.addEventListener?.('visibilitychange',reconnect);window.addEventListener?.('online',reconnect);window.addEventListener?.('portal-session-ended',()=>reads.clear());
   async function fileRequest(path,method='GET',body){try{const r=await fetch('/api/migration/files?path='+encodeURIComponent(path),{method,body,headers:body?{'Content-Type':body.type||'application/octet-stream'}:undefined});const data=await r.json();return r.ok?data:{data:null,error:data.error};}catch(e){return {data:null,error:{message:e.message}};}}
   window.supabase={
     from:table=>new Query(table),rpc,

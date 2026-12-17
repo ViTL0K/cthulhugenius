@@ -2,12 +2,12 @@ import {ensureCollaboration} from './collaboration-schema.mjs';
 import {fail} from './atlas-core.mjs';
 export const roles={viewer:1,editor:2,cohost:3,owner:4};
 export const kinds=['world','game','world_material','room_material'];
-const exists=async(db,name)=>!!await db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name=?").bind(name).first();
+async function exists(ctx,name){if(!ctx.staffTables)ctx.staffTables=new Map();if(!ctx.staffTables.has(name))ctx.staffTables.set(name,ctx.db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name=?").bind(name).first().then(Boolean));return ctx.staffTables.get(name);}
 export async function resource(ctx,kind,key){
  if(!kinds.includes(kind)||typeof key!=='string'||key.length>80)fail('Невідомий об’єкт.');const db=ctx.db;let r;
- if(kind==='world'&&await exists(db,'worlds'))r=await db.prepare('SELECT id,title,owner_id,revision,archived,updated_at FROM worlds WHERE id=?').bind(key).first();
+ if(kind==='world'&&await exists(ctx,'worlds'))r=await db.prepare('SELECT id,title,owner_id,revision,archived,updated_at FROM worlds WHERE id=?').bind(key).first();
  if(kind==='game'){r=await db.prepare("SELECT g.id,g.title,g.keeper_id AS owner_id,g.created_at AS updated_at,COALESCE(l.archived,0) AS archived FROM games g LEFT JOIN game_lifecycle l ON l.game_id=g.id WHERE g.id=?").bind(key).first();if(r)r.revision=1;}
- if(['world_material','room_material'].includes(kind)){const table=kind==='world_material'?'world_library_cards':'room_material_cards';if(await exists(db,table)){r=await db.prepare('SELECT id,parent_id,title,kind AS material_kind,'+(kind==='world_material'?'world_id':'game_id')+' AS container_id,revision,updated_at FROM '+table+' WHERE id=?').bind(key).first();if(r){const p=await resource(ctx,kind==='world_material'?'world':'game',r.container_id);r.owner_id=p.owner_id;r.archived=p.archived;}}}
+ if(['world_material','room_material'].includes(kind)){const table=kind==='world_material'?'world_library_cards':'room_material_cards';if(await exists(ctx,table)){r=await db.prepare('SELECT id,parent_id,title,kind AS material_kind,'+(kind==='world_material'?'world_id':'game_id')+' AS container_id,revision,updated_at FROM '+table+' WHERE id=?').bind(key).first();if(r){const p=await resource(ctx,kind==='world_material'?'world':'game',r.container_id);r.owner_id=p.owner_id;r.archived=p.archived;}}}
  if(!r)fail('Об’єкт недоступний.',404);return {...r,resource_kind:kind};
 }
 export async function staffPermission(ctx,kind,key){
@@ -29,7 +29,7 @@ export function staffDTO(p){return {role:p.role||null,canEdit:!!p.edit,canShow:!
 export function stripSecrets(value){if(Array.isArray(value))return value.map(stripSecrets);if(!value||typeof value!=='object')return value;const out={};for(const [key,v]of Object.entries(value))if(!['gm_note','gm_notes','private_note','private_notes','secret','answer','secret_answer'].includes(key))out[key]=stripSecrets(v);return out;}
 export async function materialPermissions(ctx,kind,container){
  if(!ctx.materialPermissions)ctx.materialPermissions=new Map();const key=kind+':'+container;if(ctx.materialPermissions.has(key))return ctx.materialPermissions.get(key);
- const task=(async()=>{const table=kind==='world_material'?'world_library_cards':'room_material_cards',field=kind==='world_material'?'world_id':'game_id',root=await staffPermission(ctx,kind==='world_material'?'world':'game',container);if(!await exists(ctx.db,table))return new Map();
+ const task=(async()=>{const table=kind==='world_material'?'world_library_cards':'room_material_cards',field=kind==='world_material'?'world_id':'game_id',root=await staffPermission(ctx,kind==='world_material'?'world':'game',container);if(!await exists(ctx,table))return new Map();
  const [cards,grants,settings]=await ctx.db.batch([ctx.db.prepare('SELECT id,parent_id FROM '+table+' WHERE '+field+'=?').bind(container),ctx.db.prepare('SELECT g.* FROM staff_grants g JOIN '+table+' c ON c.id=g.object_id WHERE g.kind=? AND g.user_id=? AND c.'+field+'=?').bind(kind,ctx.user.id,container),ctx.db.prepare('SELECT i.* FROM staff_inheritance i JOIN '+table+' c ON c.id=i.object_id WHERE i.kind=? AND c.'+field+'=?').bind(kind,container)]);
  const rows=new Map(cards.results.map(c=>[c.id,c])),direct=new Map(grants.results.map(g=>[g.object_id,g])),settingsMap=new Map(settings.results.map(i=>[i.object_id,i.enabled])),out=new Map();
  function resolve(id,seen=new Set()){if(out.has(id))return out.get(id);if(seen.has(id)||!rows.has(id))return {read:false};seen.add(id);let p;if(root.owner||root.admin)p=root;else{const g=direct.get(id);p=g?{role:g.role,read:true,edit:roles[g.role]>=2,show:roles[g.role]>=3,notes:!!g.notes,manage:false}:settingsMap.get(id)===0?{read:false}:rows.get(id).parent_id?resolve(rows.get(id).parent_id,seen):root;}

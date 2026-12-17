@@ -1578,13 +1578,15 @@ window.cthLocale = (() => {
   Object.assign(registeredUI,{"БЮРО ДОСЛІДЖЕНЬ": ["БЮРО ИССЛЕДОВАНИЙ", "INVESTIGATION BUREAU"], "ПОТОЧНА СЕСІЯ • КОД КІМНАТИ": ["ТЕКУЩАЯ СЕССИЯ • КОД КОМНАТЫ", "CURRENT SESSION • ROOM CODE"], "Робоче полотно, персонажі, кубики та чати поточної пригоди": ["Рабочее полотно, персонажи, кубики и чаты текущего приключения", "Workspace, characters, dice and chats for the current adventure"], "Довідник правил і пам’ятка для гравців": ["Справочник правил и памятка для игроков", "Rules reference and player guide"], "Система Call of Cthulhu": ["Система Call of Cthulhu", "Call of Cthulhu system"], "Створити сесію": ["Создать сессию", "Create session"], "Увійти до гри →": ["Войти в игру →", "Enter game →"], "Цитати, налаштування та звіти про помилки": ["Цитаты, настройки и сообщения об ошибках", "Quotes, settings and bug reports"], "Сценарій": ["Сценарий", "Scenario"], "Оберіть пригоду або приєднайтесь за кодом": ["Выберите приключение или присоединитесь по коду", "Choose an adventure or join by code"], "Фон сцени": ["Фон сцены", "Scene background"], "Прибрати фон": ["Убрать фон", "Remove background"], "Перевір зображення фону.": ["Проверьте фоновое изображение.", "Check the background image."], "Вигляд і фіксація": ["Оформление и фиксация", "Appearance and locking"], "Зафіксувати на місці": ["Зафиксировать на месте", "Lock in place"], "Зафіксовано": ["Зафиксировано", "Locked"], "Колір картки": ["Цвет карточки", "Card color"], "Дії картки": ["Действия карточки", "Card actions"], "Стандартний": ["Стандартный", "Default"], "Пісочний": ["Песочный", "Sand"], "Зелений": ["Зелёный", "Green"], "Синій": ["Синий", "Blue"], "Червоний": ["Красный", "Red"], "Перевір вигляд картки.": ["Проверьте оформление карточки.", "Check card appearance."], "Картку зафіксовано. Спочатку зніми фіксацію.": ["Карточка зафиксирована. Сначала снимите фиксацию.", "This card is locked. Unlock it first."], "Завантажити файл": ["Скачать файл", "Download file"], "Кабінет адміністратора": ["Кабинет администратора", "Administrator cabinet"]});
   Object.assign(registeredUI,{'Нова картка':['Новая карточка','New card'],'Зображення або документ':['Изображение или документ','Image or document']});
   Object.assign(registeredUI,{'Не вдалося завантажити файл.':['Не удалось загрузить файл.','Could not upload the file.']});
-  function registerUI(labels){registeredUI={...registeredUI,...labels};reverse=null;}
+  const uiCache=new Map();
+  function registerUI(labels){registeredUI={...registeredUI,...labels};reverse=null;uiCache.clear();}
   function source(key){
     if(typeof key!=='string')return key;
     if(!reverse){reverse=new Map();for(const [uk,values]of Object.entries(registeredUI))for(const value of [uk,...values])reverse.set(value,uk);for(const [uk,values]of Object.entries(portalLabels))for(const value of values)reverse.set(value,uk);}
     return reverse.get(key)||key;
   }
-  function ui(key,lang){
+  function ui(key,lang){if(typeof key!=='string'||key.length>500)return uiUncached(key,lang);const id=String(lang)+'\0'+key;if(uiCache.has(id))return uiCache.get(id);const value=uiUncached(key,lang);if(uiCache.size>=1024)uiCache.delete(uiCache.keys().next().value);uiCache.set(id,value);return value;}
+  function uiUncached(key,lang){
     if(typeof key!=='string')return key;
     const index=position(lang),canonical=source(key),exact=portalLabels[canonical]?.[index]??(index===0&&Object.hasOwn(registeredUI,canonical)?canonical:registeredUI[canonical]?.[index-1]);
     if(exact!==undefined)return exact;
