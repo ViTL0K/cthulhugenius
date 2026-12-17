@@ -1,3 +1,4 @@
+import {staffPermission,staffDTO,materialPermissions} from './collaboration-access.mjs';
 import {ensurePreviews,previewAsset,placePreview} from './world-preview.mjs';
 import {ensureEditor,LOCATION_KINDS} from './world-editor-schema.mjs';
 import {ensureContinuity} from './world-continuity-schema.mjs';
@@ -26,16 +27,16 @@ function changed(result){if(!result?.meta?.changes)fail('Запис уже зм�
 
 async function worldAccess(ctx,worldId,url,write=false){
  const world=await ctx.db.prepare('SELECT * FROM worlds WHERE id=?').bind(id(worldId)).first();if(!world)fail('Світ недоступний.',404);
- const owner=world.owner_id===ctx.user.id;
- if(write&&!owner)fail('Змінювати світ може лише його власник.',403);
+ const actualOwner=world.owner_id===ctx.user.id,permission=await staffPermission(ctx,'world',world.id);let owner=actualOwner||permission.read,limited=false;if(!owner&&['keeper','admin'].includes(ctx.role)&&(/\/library(?:\/|$)/.test(url.pathname)||/\/(?:atlas\/assets|files)(?:\/|$)/.test(url.pathname))){const rights=await materialPermissions(ctx,'world_material',world.id);limited=[...rights.values()].some(p=>p.read);}
+ if(write&&!permission.edit&&!limited)fail('Недостатньо прав редагування світу.',403);
  let game=null;
- if(!owner){
+ if(!owner&&!limited){
   game=url.searchParams.get('game_id');if(!game||world.archived)fail('Світ недоступний.',404);id(game);
   if(!ctx.members.some(m=>m.game_id===game)||!await ctx.db.prepare('SELECT 1 AS ok FROM game_worlds WHERE game_id=? AND world_id=?').bind(game,world.id).first())fail('Світ недоступний.',404);
  }
- return {world,owner,game};
+ return {world,owner,actualOwner,canEdit:permission.edit||limited&&(!!ctx.responsePermission?.edit||ctx.uploadOnlyWorld===world.id),staff:!actualOwner&&owner,notes:limited?!!ctx.responsePermission?.notes:permission.notes,permission,limited,game};
 }
-function writable(access){if(access.world.archived)fail('Спочатку віднови світ з архіву.',409);}
+function writable(access){if(access.canEdit===false)fail('Світ доступний лише для перегляду.',403);if(access.world.archived)fail('Спочатку віднови світ з архіву.',409);}
 async function visiblePlace(db,access,place,ctx){
  if(!place||place.world_id!==access.world.id)fail('Місце недоступне.',404);
  if(!access.owner&&!(await policy(ctx,access)).place(place.id))fail('Місце недоступне.',404);
@@ -51,7 +52,7 @@ async function materialLinks(ctx,access,place){
  for(const row of rows){
   const membership=ctx.members.find(m=>m.game_id===row.game_id);if(!membership||!access.owner&&row.game_id!==access.game)continue;
   if(!maps.has(row.game_id))maps.set(row.game_id,new Map((await ctx.db.prepare('SELECT id,parent_id,audience,targets FROM room_material_cards WHERE game_id=?').bind(row.game_id).all()).results.map(card=>[card.id,card])));
-  if(!mayReadMaterial(maps.get(row.game_id),row,ctx.user.id,membership.role==='keeper'))continue;
+  if(membership.shared)maps.get(row.game_id).staffPermissions=await materialPermissions(ctx,'room_material',row.game_id);if(!mayReadMaterial(maps.get(row.game_id),row,ctx.user.id,membership.role==='keeper'))continue;
   result.push({id:row.id,game_id:row.game_id,title:row.title,excerpt:row.body.slice(0,180),url:'/api/migration/library/'+row.game_id+'/cards/'+row.id});
  }return result;
 }
@@ -71,7 +72,7 @@ async function detail(ctx,access,place){
  if(!access.owner){if(!maps.map)delete fields.map_file_id;else fields.map_file_id=maps.map.id;}
  return {...fields,preview_image:await previewAsset(ctx,access,place.id,mask),location_kind:(mask&CAP.marker)?(await ctx.db.prepare('SELECT location_kind FROM world_place_details WHERE place_id=?').bind(place.id).first())?.location_kind||'other':undefined,archived:!!(await ctx.db.prepare('SELECT archived FROM world_place_archives WHERE place_id=?').bind(place.id).first())?.archived,...maps,images:[...extraImages.map(file=>({id:file.id,storage:'asset',created_at:file.created_at,width:file.width,height:file.height,url:'/api/migration/worlds/'+access.world.id+'/atlas/assets/'+file.id+(access.game?'?game_id='+access.game:''),...(mask&CAP.name?{name:file.name}:{})})),...images.map(file=>{const dto={...fileDTO(file,access.game),storage:'legacy'};if(!(mask&CAP.name))delete dto.name;return dto;})],materials};
 }
-async function publicWorld(ctx,access){if(access.owner)return worldDTO(access.world,true);const p=await policy(ctx,access),result={id:access.world.id,capabilities:decodeCaps(p.root)};if(p.root&CAP.name)result.title=access.world.title;if(p.root&CAP.description){result.summary=access.world.summary;result.era=access.world.era;}return result;}
+async function publicWorld(ctx,access){if(access.owner)return {...worldDTO(access.world,true),staff_access:staffDTO(access.permission||await staffPermission(ctx,'world',access.world.id))};const p=await policy(ctx,access),result={id:access.world.id,capabilities:decodeCaps(p.root)};if(p.root&CAP.name)result.title=access.world.title;if(p.root&CAP.description){result.summary=access.world.summary;result.era=access.world.era;}return result;}
 
 async function validatePlace(ctx,access,data,current=null){
  keys(data,['revision','parent_id','type','title','summary','description','atmosphere','map_file_id','sort_order','status','visibility','image_ids','material_ids','asset_image_ids','location_kind','hover_asset_id']);
@@ -96,8 +97,8 @@ async function savePlace(ctx,access,request,placeId){
  const fields=['parent_id','type','title','summary','description','atmosphere','map_file_id','sort_order','status','visibility'];
  const exists='EXISTS(SELECT 1 FROM worlds WHERE id=? AND owner_id=? AND archived=0)';
  const args=fields.map(key=>row[key]);let first;
- if(current){const expected=revision(data.revision);first=db.prepare('UPDATE world_places SET '+fields.map(key=>key+'=?').join(',')+',revision=revision+1,updated_at=?,write_token=? WHERE id=? AND world_id=? AND revision=? AND '+exists).bind(...args,stamp,token,newId,access.world.id,expected,access.world.id,ctx.user.id);}
- else{first=db.prepare('INSERT INTO world_places(id,world_id,'+fields.join(',')+',created_at,updated_at,write_token) SELECT '+Array(fields.length+5).fill('?').join(',')+' WHERE '+exists).bind(newId,access.world.id,...args,stamp,stamp,token,access.world.id,ctx.user.id);}
+ if(current){const expected=revision(data.revision);first=db.prepare('UPDATE world_places SET '+fields.map(key=>key+'=?').join(',')+',revision=revision+1,updated_at=?,write_token=? WHERE id=? AND world_id=? AND revision=? AND '+exists).bind(...args,stamp,token,newId,access.world.id,expected,access.world.id,access.world.owner_id);}
+ else{first=db.prepare('INSERT INTO world_places(id,world_id,'+fields.join(',')+',created_at,updated_at,write_token) SELECT '+Array(fields.length+5).fill('?').join(',')+' WHERE '+exists).bind(newId,access.world.id,...args,stamp,stamp,token,access.world.id,access.world.owner_id);}
  const guard='EXISTS(SELECT 1 FROM world_places WHERE id=? AND write_token=?)',guardArgs=[newId,token],statements=[first];
  for(const [key,table,column]of [['image_ids','world_place_images','file_id'],['material_ids','world_place_materials','card_id'],['asset_image_ids','world_place_asset_images','asset_id']])if(row[key]!==undefined){
   statements.push(db.prepare('DELETE FROM '+table+' WHERE place_id=? AND '+guard).bind(newId,...guardArgs));
@@ -127,13 +128,14 @@ async function upload(ctx,access,request,url){
  const type=request.headers.get('Content-Type'),size=dimensions(bytes,type),digest=await crypto.subtle.digest('SHA-256',bytes),sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
  const old=await ctx.db.prepare('SELECT * FROM world_files WHERE world_id=? AND sha256=?').bind(access.world.id,sha256).first();if(old)return json({file:fileDTO(old)});
  const fileId=crypto.randomUUID(),path='world/'+access.world.id+'/'+fileId,name=text(url.searchParams.get('name')||'Зображення',200,true);
- const statement=ctx.db.prepare('INSERT INTO world_files(id,world_id,path,name,type,size,width,height,sha256,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM worlds WHERE id=? AND owner_id=? AND archived=0)').bind(fileId,access.world.id,path,name,type,bytes.byteLength,size.width,size.height,sha256,now(),access.world.id,ctx.user.id);
- const stored=await ctx.db.batch([statement,...fileChunks(ctx.db,path,bytes,true)]);changed(stored[0]);
+ const statement=ctx.db.prepare('INSERT INTO world_files(id,world_id,path,name,type,size,width,height,sha256,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM worlds WHERE id=? AND owner_id=? AND archived=0)').bind(fileId,access.world.id,path,name,type,bytes.byteLength,size.width,size.height,sha256,now(),access.world.id,access.world.owner_id);
+ const stored=await ctx.db.batch([statement,...fileChunks(ctx.db,path,bytes,true)]);changed(stored[0]);if(!access.actualOwner)await ctx.db.prepare("INSERT OR IGNORE INTO staff_uploads(kind,object_id,user_id,container_id,created_at) VALUES('world_file',?,?,?,?)").bind(fileId,ctx.user.id,access.world.id,now()).run();
  return json({file:fileDTO(await ctx.db.prepare('SELECT * FROM world_files WHERE id=?').bind(fileId).first())},201);
 }
-async function assetAccess(db,access,fileId,ctx){
+export async function assetAccess(db,access,fileId,ctx){
  const file=await db.prepare('SELECT * FROM world_files WHERE world_id=? AND id=?').bind(access.world.id,id(fileId)).first();if(!file)fail('Файл недоступний.',404);
- if(!access.owner){const p=await policy(ctx,access),claimed=(await db.prepare('SELECT m.*,a.legacy_file_id FROM atlas_maps m LEFT JOIN atlas_map_versions v ON v.id=m.current_version_id LEFT JOIN atlas_assets a ON a.id=v.source_id WHERE m.world_id=?').bind(access.world.id).all()).results,byPlace=new Map(claimed.map(m=>[m.place_id,m]));let allowed=false;
+ if(ctx&&await db.prepare("SELECT 1 FROM staff_uploads WHERE kind='world_file' AND object_id=? AND user_id=? AND container_id=?").bind(fileId,ctx.user.id,access.world.id).first())return file;
+ if(!access.owner||access.notes===false){const p=await policy(ctx,access),claimed=(await db.prepare('SELECT m.*,a.legacy_file_id FROM atlas_maps m LEFT JOIN atlas_map_versions v ON v.id=m.current_version_id LEFT JOIN atlas_assets a ON a.id=v.source_id WHERE m.world_id=?').bind(access.world.id).all()).results,byPlace=new Map(claimed.map(m=>[m.place_id,m]));let allowed=false;
  const root=byPlace.get(null);if(file.id===access.world.map_file_id&&!root&&p.root&CAP.map)allowed=true;
  for(const map of claimed)if(map.legacy_file_id===file.id&&p.map(map)&CAP.map)allowed=true;
  const places=(await db.prepare('SELECT id,map_file_id FROM world_places WHERE world_id=? AND map_file_id=?').bind(access.world.id,file.id).all()).results;for(const place of places)if(!byPlace.has(place.id)&&p.place(place.id)&CAP.map)allowed=true;
@@ -147,7 +149,7 @@ async function handleWorldsInner(request,ctx,url){
   const parts=url.pathname.slice('/api/migration/worlds'.length).split('/').filter(Boolean),db=ctx.db;
   if(!parts.length){
    if(request.method==='GET'){
-    const game=url.searchParams.get('game_id');if(game){id(game);if(!ctx.members.some(m=>m.game_id===game))fail('Кімната недоступна.',403);const world=await db.prepare('SELECT w.* FROM worlds w JOIN game_worlds g ON g.world_id=w.id WHERE g.game_id=? AND w.archived=0').bind(game).first();return json({world:world?await publicWorld(ctx,{world,owner:world.owner_id===ctx.user.id,game}):null});}
+    const game=url.searchParams.get('game_id');if(game){id(game);if(!ctx.members.some(m=>m.game_id===game))fail('Кімната недоступна.',403);const world=await db.prepare('SELECT w.* FROM worlds w JOIN game_worlds g ON g.world_id=w.id WHERE g.game_id=? AND w.archived=0').bind(game).first();return json({world:world?await publicWorld(ctx,await worldAccess(ctx,world.id,url)):null});}
     const page=pageNumber(url),archived=url.searchParams.get('archived')==='1'?1:0;
     const rows=(await db.prepare('SELECT * FROM worlds WHERE owner_id=? AND archived=? ORDER BY updated_at DESC,id LIMIT 51 OFFSET ?').bind(ctx.user.id,archived,page*50).all()).results;
     return json({worlds:rows.slice(0,50).map(w=>worldDTO(w,true)),hasMore:rows.length>50,page});
@@ -166,11 +168,11 @@ async function handleWorldsInner(request,ctx,url){
     const data=await body(request);keys(data,['revision','title','summary','era','archived','map_file_id']);const row={...access.world,...data};if(data.archived!==undefined&&typeof data.archived!=='boolean')fail('Некоректний стан архіву.');
     if(data.map_file_id!==undefined&&data.map_file_id!==access.world.map_file_id&&await db.prepare('SELECT id FROM atlas_maps WHERE world_id=? AND place_id IS NULL').bind(worldId).first())fail('Карта має історію версій. Змінюй її через «Карти й маршрути».',409);
     if(row.map_file_id!==null&&!await db.prepare('SELECT id FROM world_files WHERE world_id=? AND id=?').bind(worldId,id(row.map_file_id)).first())fail('Карта має належати цьому світу.');
-    const saved=await db.prepare('UPDATE worlds SET title=?,summary=?,era=?,archived=?,map_file_id=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND revision=?').bind(text(row.title,150,true),text(row.summary,1000),text(row.era,100),row.archived?1:0,row.map_file_id,now(),worldId,ctx.user.id,revision(data.revision)).run();changed(saved);return json({world:worldDTO(await db.prepare('SELECT * FROM worlds WHERE id=?').bind(worldId).first(),true)});
+    const saved=await db.prepare('UPDATE worlds SET title=?,summary=?,era=?,archived=?,map_file_id=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND revision=?').bind(text(row.title,150,true),text(row.summary,1000),text(row.era,100),row.archived?1:0,row.map_file_id,now(),worldId,access.world.owner_id,revision(data.revision)).run();changed(saved);return json({world:worldDTO(await db.prepare('SELECT * FROM worlds WHERE id=?').bind(worldId).first(),true)});
    }fail('Метод недоступний.',405);
   }
   if(parts[1]==='games'){
-   if(!access.owner)fail('Керування прив’язками доступне власнику світу.',403);
+   if(!access.actualOwner&&ctx.role!=='admin')fail('Керування прив’язками доступне власнику світу.',403);
    if(parts.length===2&&request.method==='GET')return json({games:(await db.prepare(`SELECT g.id,g.title,gw.world_id,COALESCE(gw.revision,0) AS revision FROM games g JOIN game_members m ON m.game_id=g.id LEFT JOIN game_worlds gw ON gw.game_id=g.id WHERE m.user_id=? AND m.role='keeper' ORDER BY g.title,g.id`).bind(ctx.user.id).all()).results});
    if(parts.length===3&&['PUT','DELETE'].includes(request.method)){
     writable(access);const game=id(parts[2]);if(!ctx.members.some(m=>m.game_id===game&&m.role==='keeper'))fail('Потрібні права ведучого цієї пригоди.',403);
@@ -200,11 +202,11 @@ async function handleWorldsInner(request,ctx,url){
    fail('Метод недоступний.',405);
   }
   if(parts[1]==='files'){
-   if(parts.length===2&&request.method==='GET'&&access.owner){const rows=(await db.prepare('SELECT * FROM world_files WHERE world_id=? ORDER BY created_at DESC,id LIMIT 101 OFFSET ?').bind(worldId,pageNumber(url)*100).all()).results;return json({files:rows.slice(0,100).map(f=>fileDTO(f)),hasMore:rows.length>100});}
+   if(parts.length===2&&request.method==='GET'&&access.owner){const rows=(await db.prepare('SELECT * FROM world_files WHERE world_id=? ORDER BY created_at DESC,id LIMIT 101 OFFSET ?').bind(worldId,pageNumber(url)*100).all()).results;const visible=[];for(const file of rows.slice(0,100)){try{await assetAccess(db,access,file.id,ctx);visible.push(fileDTO(file));}catch(e){if(e.status!==404)throw e;}}return json({files:visible,hasMore:rows.length>100});}
    if(parts.length===2&&request.method==='POST')return await upload(ctx,access,request,url);
    if(parts.length===3&&request.method==='GET'){const file=await assetAccess(db,access,parts[2],ctx);return readChunkedFile(db,file.path,file.type);}
    if(parts.length===3&&request.method==='DELETE'){
-    writable(access);const file=await assetAccess(db,access,parts[2],ctx);const deleted=await db.batch([db.prepare('DELETE FROM world_files WHERE id=? AND world_id=? AND EXISTS(SELECT 1 FROM worlds WHERE id=? AND owner_id=? AND archived=0)').bind(file.id,worldId,worldId,ctx.user.id),db.prepare('DELETE FROM migration_file_chunks WHERE path=? AND NOT EXISTS(SELECT 1 FROM world_files WHERE path=?)').bind(file.path,file.path)]);changed(deleted[0]);return json({ok:true});
+    writable(access);const file=await assetAccess(db,access,parts[2],ctx);const deleted=await db.batch([db.prepare('DELETE FROM world_files WHERE id=? AND world_id=? AND EXISTS(SELECT 1 FROM worlds WHERE id=? AND owner_id=? AND archived=0)').bind(file.id,worldId,worldId,access.world.owner_id),db.prepare('DELETE FROM migration_file_chunks WHERE path=? AND NOT EXISTS(SELECT 1 FROM world_files WHERE path=?)').bind(file.path,file.path)]);changed(deleted[0]);return json({ok:true});
    }fail('Метод недоступний.',405);
   }
   fail('Розділ не знайдено.',404);

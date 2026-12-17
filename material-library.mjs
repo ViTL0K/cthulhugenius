@@ -1,3 +1,4 @@
+import {staffPermission,materialPermissions,stripSecrets,aclSignature} from './collaboration-access.mjs';
 import {campaignMaterialUsed} from './campaign-schema.mjs';
 const roots=new WeakMap();
 const json=data=>Response.json(data,{headers:{'Cache-Control':'no-store'}});
@@ -27,6 +28,7 @@ export async function ensureMaterialLibrary(db){
 const bump=(db,game)=>db.prepare('INSERT INTO room_material_versions(game_id,revision) VALUES(?,1) ON CONFLICT(game_id) DO UPDATE SET revision=revision+1').bind(game);
 async function ancestry(db,game){const {results}=await db.prepare('SELECT id,parent_id,kind,title,audience,targets FROM room_material_cards WHERE game_id=?').bind(game).all();return new Map(results.map(r=>[r.id,r]));}
 export function mayReadMaterial(map,card,userId,isKeeper=false){
+ if(map.staffPermissions)return !!map.staffPermissions.get(card.id)?.read;
  if(isKeeper)return true;const seen=new Set();let current=card;
  while(current){if(seen.has(current.id)||seen.size>12)return false;seen.add(current.id);
   let targets=[];try{targets=JSON.parse(current.targets||'[]');}catch{return false;}
@@ -86,13 +88,14 @@ export async function libraryFileAccess(db,game,path,userId){
 }
 export async function handleMaterialLibrary(request,ctx,url){
  const match=/^\/api\/migration\/library\/([a-f0-9-]{36})(?:\/(.*))?$/.exec(url.pathname);if(!match)fail('Сторінку не знайдено.',404);
- const game=match[1],tail=match[2]||'',member=ctx.members.find(m=>m.game_id===game);if(!member)fail('Кімната недоступна.',403);
- const db=ctx.db,keeper=member.role==='keeper';await ensureMaterialLibrary(db);
+ const game=match[1],tail=match[2]||'';await ensureMaterialLibrary(ctx.db);const rights=['keeper','admin'].includes(ctx.role)?await materialPermissions(ctx,'room_material',game):null,root=['keeper','admin'].includes(ctx.role)?await staffPermission(ctx,'game',game):null,limited=rights&&[...rights.values()].some(p=>p.read);const member=ctx.members.find(m=>m.game_id===game)||(limited?{role:'player',materialOnly:true}:null);if(!member)fail('Кімната недоступна.',403);
+ const db=ctx.db,keeper=member.role==='keeper'||!!limited&&[...rights.values()].some(p=>p.edit);if(root?.read||limited)ctx.roomMaterialStaff=rights;const staffVersion=member.shared||member.materialOnly?':'+await aclSignature(rights):'';
+ function cleanFor(row,isKeeper){const permission=rights?.get(row?.id)||root,out=clean(row,isKeeper&&(!rights||!!permission?.read));if(out&&permission?.read){if(!permission.notes)delete out.gm_note;else if(row.gm_note!==undefined)out.gm_note=row.gm_note;out.staff_access={role:permission.role,canEdit:!!permission.edit,canShow:!!permission.show,canManage:!!permission.manage,canReadNotes:!!permission.notes};}return out;}
  if(request.method!=='GET'&&!keeper)fail('Матеріалами керує ведучий кімнати.',403);
  if(request.method==='GET'&&!tail&&url.searchParams.has('known')){
-  const rev=await db.prepare('SELECT revision FROM room_material_versions WHERE game_id=?').bind(game).first();const version=(rev?.revision||0)+':'+member.role;
+  const rev=await db.prepare('SELECT revision FROM room_material_versions WHERE game_id=?').bind(game).first();const version=(rev?.revision||0)+':'+member.role+staffVersion;
   if(url.searchParams.get('known')===version){
-    let id=url.searchParams.get('parent'),depth=0;
+    let id=url.searchParams.get('parent'),depth=0;if(ctx.roomMaterialStaff&&id&&!ctx.roomMaterialStaff.get(id)?.read)fail('Вкладка недоступна.',404);
     while(id){const row=await db.prepare('SELECT id,parent_id,kind,audience,targets FROM room_material_cards WHERE game_id=? AND id=?').bind(game,id).first();
       if(!row||depth===0&&row.kind!=='category'||++depth>12)fail('Вкладка недоступна.',404);
       if(!keeper&&row.audience!=='all'&&!(row.audience==='selected'&&JSON.parse(row.targets).includes(ctx.user.id)))fail('Вкладка недоступна.',404);
@@ -101,33 +104,35 @@ export async function handleMaterialLibrary(request,ctx,url){
     return json({unchanged:true,version});
   }
  }
- const map=await ancestry(db,game);
+ const map=await ancestry(db,game);if(ctx.roomMaterialStaff){const native=(ctx.nativeMembers||ctx.members).find(m=>m.game_id===game);if(native?.role==='player'){ctx.roomMaterialStaff=new Map(ctx.roomMaterialStaff);for(const card of map.values())if(!ctx.roomMaterialStaff.get(card.id)?.read&&mayReadMaterial(map,card,ctx.user.id,false))ctx.roomMaterialStaff.set(card.id,{read:true,role:'viewer',edit:false,show:false,notes:false,manage:false});}map.staffPermissions=ctx.roomMaterialStaff;}
  if(request.method==='GET'&&tail==='catalog'){
   const all=url.searchParams.get('scope')==='all';if(all&&!keeper)fail('Загальна бібліотека доступна ведучому.',403);
   const games=all?ctx.members.filter(m=>m.role==='keeper').map(m=>m.game_id):[game],query=(url.searchParams.get('q')||'').toLocaleLowerCase().slice(0,100),cards=[];
   for(const source of games){const sourceMap=source===game?map:await ancestry(db,source),title=(await db.prepare('SELECT title FROM games WHERE id=?').bind(source).first())?.title||'';
+   if(source!==game&&['keeper','admin'].includes(ctx.role)){const permission=await staffPermission(ctx,'game',source);if(permission.read)sourceMap.staffPermissions=await materialPermissions(ctx,'room_material',source);}
    const rows=(await db.prepare('SELECT id,title,body,cover_thumb FROM room_material_cards WHERE game_id=? ORDER BY title').bind(source).all()).results;
    for(const c of rows)if((!query||c.title.toLocaleLowerCase().includes(query))&&mayReadMaterial(sourceMap,sourceMap.get(c.id),ctx.user.id,all||keeper))cards.push({id:c.id,game_id:source,game_title:title,title:c.title,cover_thumb:c.cover_thumb,excerpt:c.body.slice(0,180)});
   }return json({cards:cards.slice(0,300),hasMore:cards.length>300});
  }
  const pinned=/^scene-material\/([a-f0-9-]{36})$/.exec(tail);
- if(request.method==='GET'&&pinned){const {readEvidenceMaterial}=await import('./evidence-board.mjs');const row=await readEvidenceMaterial(ctx,game,pinned[1],keeper);const card=clean(row,false);if(row.file_path)card.file_url='/api/migration/files?'+new URLSearchParams({path:row.file_path,target_game:game,material_object:pinned[1]});return json({card});}
+ if(request.method==='GET'&&pinned){const {readEvidenceMaterial}=await import('./evidence-board.mjs');const row=await readEvidenceMaterial(ctx,game,pinned[1],keeper);const card=cleanFor(row,false);if(row.file_path)card.file_url='/api/migration/files?'+new URLSearchParams({path:row.file_path,target_game:game,material_object:pinned[1]});return json({card});}
  if(request.method==='GET'&&!tail){
   const parent=url.searchParams.get('parent')||null;const parentRow=parent?await getCard(db,game,parent):null;
   if(parent&&(!parentRow||parentRow.kind!=='category'||!mayReadMaterial(map,parentRow,ctx.user.id,keeper)))fail('Вкладка недоступна.',404);
-  const rev=await db.prepare('SELECT revision FROM room_material_versions WHERE game_id=?').bind(game).first();const version=(rev?.revision||0)+':'+member.role;
+  const rev=await db.prepare('SELECT revision FROM room_material_versions WHERE game_id=?').bind(game).first();const version=(rev?.revision||0)+':'+member.role+staffVersion;
   if(url.searchParams.get('known')===version)return json({unchanged:true,version});
   const page=Math.max(0,Math.min(10000,Number(url.searchParams.get('page'))||0));
-  let clauses=keeper?'':" AND (audience='all' OR (audience='selected' AND EXISTS(SELECT 1 FROM json_each(targets) WHERE value=?)))";
-  const category=url.searchParams.get('category');const categoryRows=(await db.prepare("SELECT DISTINCT COALESCE((SELECT category FROM room_material_meta WHERE card_id=room_material_cards.id),'') AS category FROM room_material_cards WHERE game_id=? AND parent_id IS ?"+clauses).bind(...(keeper?[game,parent]:[game,parent,ctx.user.id])).all()).results;
+  const staffIds=ctx.roomMaterialStaff?JSON.stringify([...ctx.roomMaterialStaff].filter(([,p])=>p.read).map(([id])=>id)):null,visibilityParams=staffIds?[staffIds]:keeper?[]:[ctx.user.id];
+  let clauses=staffIds?' AND id IN(SELECT value FROM json_each(?))':keeper?'':" AND (audience='all' OR (audience='selected' AND EXISTS(SELECT 1 FROM json_each(targets) WHERE value=?)))";
+  const category=url.searchParams.get('category');const categoryRows=(await db.prepare("SELECT DISTINCT COALESCE((SELECT category FROM room_material_meta WHERE card_id=room_material_cards.id),'') AS category FROM room_material_cards WHERE game_id=? AND parent_id IS ?"+clauses).bind(game,parent,...visibilityParams).all()).results;
   if(category!==null)clauses+=" AND COALESCE((SELECT category FROM room_material_meta WHERE card_id=room_material_cards.id),'')=?";
   const sql="SELECT id,parent_id,kind,title,cover_thumb,audience,targets,sort_order,revision,updated_at,COALESCE((SELECT kind FROM room_material_types WHERE card_id=room_material_cards.id),(SELECT 'text' FROM room_material_text_cards WHERE card_id=room_material_cards.id)) AS material_type,CASE WHEN EXISTS(SELECT 1 FROM room_material_text_cards WHERE card_id=room_material_cards.id) THEN substr(body,1,280) ELSE '' END AS excerpt,COALESCE((SELECT category FROM room_material_meta WHERE card_id=room_material_cards.id),'') AS category FROM room_material_cards WHERE game_id=? AND parent_id IS ?"+clauses+' ORDER BY sort_order,id LIMIT 49 OFFSET ?';
-  const params=[game,parent,...(keeper?[]:[ctx.user.id]),...(category===null?[]:[category]),page*48];const {results}=await db.prepare(sql).bind(...params).all();
-  const crumbs=[];let p=parentRow;while(p){crumbs.unshift({id:p.id,title:p.title});p=p.parent_id?map.get(p.parent_id):null;}
+  const params=[game,parent,...visibilityParams,...(category===null?[]:[category]),page*48];const {results}=await db.prepare(sql).bind(...params).all();
+  const crumbs=[];let p=parentRow;while(p){if(!ctx.roomMaterialStaff||ctx.roomMaterialStaff.get(p.id)?.read)crumbs.unshift({id:p.id,title:p.title});p=p.parent_id?map.get(p.parent_id):null;}
   const players=keeper?(await db.prepare("SELECT user_id,display_name FROM game_members WHERE game_id=? AND role='player' ORDER BY joined_at").bind(game).all()).results:[];
-  const counts=new Map();if(keeper)for(const child of map.values()){const count=counts.get(child.parent_id)||{open:0,hidden:0};count[child.audience==='hidden'?'hidden':'open']++;counts.set(child.parent_id,count);}
+  const counts=new Map();if(keeper)for(const child of map.values()){if(ctx.roomMaterialStaff&&!ctx.roomMaterialStaff.get(child.id)?.read)continue;const count=counts.get(child.parent_id)||{open:0,hidden:0};count[child.audience==='hidden'?'hidden':'open']++;counts.set(child.parent_id,count);}
   const availableMaterials=[...map.values()].filter(card=>mayReadMaterial(map,card,ctx.user.id,keeper)).map(card=>({id:card.id,title:card.title}));
-  return json({version,availableMaterials,canEdit:keeper,parent:clean(parentRow,keeper),crumbs,cards:results.slice(0,48).map(r=>({...clean(r,keeper),...(keeper&&r.kind==='category'?{child_counts:counts.get(r.id)||{open:0,hidden:0}}:{})})),page,hasMore:results.length>48,categories:categoryRows.map(r=>r.category).sort(),players,legacyAvailable:keeper&&map.size===0});
+  return json({version,availableMaterials,canEdit:keeper,parent:cleanFor(parentRow,keeper),crumbs,cards:results.slice(0,48).map(r=>({...cleanFor(r,keeper),...(keeper&&r.kind==='category'?{child_counts:counts.get(r.id)||{open:0,hidden:0}}:{})})),page,hasMore:results.length>48,categories:categoryRows.map(r=>r.category).sort(),players,legacyAvailable:keeper&&map.size===0});
  }
  if(request.method==='POST'&&tail==='move'){
   const data=await request.json(),parent=data.parent_id||null;const sorted=(await db.prepare('SELECT id,revision,sort_order FROM room_material_cards WHERE game_id=? AND parent_id IS ? ORDER BY sort_order,id').bind(game,parent).all()).results;
@@ -152,14 +157,14 @@ export async function handleMaterialLibrary(request,ctx,url){
  if(request.method==='POST'&&tail==='import-json')return importMaterialJson(db,game,ctx.user.id,await request.json(),map);
  if(request.method==='POST'&&tail==='import-legacy')return importLegacy(db,game,ctx.user.id,map);
  const cardMatch=/^cards\/([a-f0-9-]{36})$/.exec(tail);
- if(request.method==='GET'&&cardMatch){const row=await getCard(db,game,cardMatch[1]);if(!row||!mayReadMaterial(map,row,ctx.user.id,keeper))fail('Картка недоступна.',404);return json({card:clean(row,keeper)});}
+ if(request.method==='GET'&&cardMatch){const row=await getCard(db,game,cardMatch[1]);if(!row||!mayReadMaterial(map,row,ctx.user.id,keeper))fail('Картка недоступна.',404);return json({card:cleanFor(row,keeper)});}
  if(request.method==='POST'&&!tail){
   const data=await request.json();const card=await validateMaterial(db,game,data,null,map);const id=crypto.randomUUID(),stamp=new Date().toISOString();
   const order=await db.prepare('SELECT MAX(sort_order) AS last FROM room_material_cards WHERE game_id=? AND parent_id IS ?').bind(game,card.parent_id).first();
   const cols=['id','game_id','parent_id',...materialFields,'sort_order','created_by','created_at','updated_at'];
   const values=[id,game,card.parent_id,...materialFields.map(f=>card[f]),(order?.last??-10)+10,ctx.user.id,stamp,stamp];
   await db.batch([db.prepare('INSERT INTO room_material_cards('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').bind(...values),...materialContentChanges(db,id,1,data),bump(db,game)]);
-  return json({card:clean(await getCard(db,game,id),true)});
+  return json({card:cleanFor(await getCard(db,game,id),true)});
  }
  if(cardMatch&&['PUT','DELETE'].includes(request.method)){
   const row=await getCard(db,game,cardMatch[1]);if(!row)fail('Картку не знайдено.',404);
@@ -168,7 +173,7 @@ export async function handleMaterialLibrary(request,ctx,url){
   const card=await validateMaterial(db,game,data,row,map),stamp=new Date().toISOString();
   const result=await db.batch([...materialContentChanges(db,row.id,data.revision,data),db.prepare('UPDATE room_material_cards SET '+materialFields.map(f=>f+'=?').join(',')+',revision=revision+1,updated_at=? WHERE id=? AND game_id=? AND revision=?').bind(...materialFields.map(f=>card[f]),stamp,row.id,game,data.revision),bump(db,game)]);
   if(!result.at(-2).meta.changes)fail('Картка змінилася. Онови її перед збереженням.',409);
-  return json({card:clean(await getCard(db,game,row.id),true)});
+  return json({card:cleanFor(await getCard(db,game,row.id),true)});
  }
  fail('Сторінку не знайдено.',404);
 }

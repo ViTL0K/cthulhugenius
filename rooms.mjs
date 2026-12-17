@@ -1,3 +1,5 @@
+import {staffPermission,staffDTO} from './collaboration-access.mjs';
+import {ensureCollaboration} from './collaboration-schema.mjs';
 import {assertCampaignLaunch} from './campaign-gate.mjs';
 import { accountRole } from './site-account.mjs';
 import { sessionUser } from './google-auth.mjs';
@@ -17,7 +19,12 @@ async function listRooms(db, user, env) {
     'ORDER BY g.created_at DESC, g.id'
   ).bind(user.id).all();
   const role = await accountRole(db,user.id,env);
-  return json({rooms: results, accountRole:role, canCreate:role !== 'player'});
+  await ensureCollaboration(db);let rooms=results;const ctx={db,user,role,adminEdit:env.portalAdminEdit};
+  if(['keeper','admin'].includes(role)){
+   const shared=(await db.prepare("SELECT g.id,g.title,g.description,g.room_code AS code,COALESCE(l.archived,0) AS archived FROM staff_grants s JOIN games g ON g.id=s.object_id LEFT JOIN game_lifecycle l ON l.game_id=g.id WHERE s.kind='game' AND s.user_id=?").bind(user.id).all()).results;
+   for(const row of shared){const permission=await staffPermission(ctx,'game',row.id),current=rooms.find(g=>g.id===row.id),owner=await db.prepare('SELECT display_name FROM site_users WHERE id=?').bind(permission.resource.owner_id).first(),hidden=await db.prepare("SELECT hidden FROM staff_hidden WHERE kind='game' AND object_id=? AND user_id=?").bind(row.id,user.id).first();const value={...row,role:permission.edit?'keeper':'player',shared:true,staff_access:staffDTO(permission),owner_name:owner?.display_name,personally_hidden:!!hidden?.hidden};if(current)Object.assign(current,value);else rooms.push(value);}
+  }
+  return json({rooms, accountRole:role, canCreate:role !== 'player'});
 }
 
 async function createRoom(db, user, data) {
@@ -71,10 +78,11 @@ async function joinRoom(db, user, data) {
   return json({id: game.id});
 }
 
-async function roomMembers(db, user, id) {
+async function portalMember(db,user,id,env={}){const native=await db.prepare('SELECT role FROM game_members WHERE game_id=? AND user_id=?').bind(id,user.id).first(),role=await accountRole(db,user.id,env);if(!['keeper','admin'].includes(role))return native;const permission=await staffPermission({db,user,role,adminEdit:env.portalAdminEdit},'game',id);if(permission.owner)return native||{role:'keeper'};if(permission.read)return {role:permission.edit?'keeper':'player',staff:permission};return native;}
+async function roomMembers(db, user, id, env={}) {
+  const permission=await portalMember(db,user,id,env);if(!permission)return json({error:'Кімнату не знайдено.'},404);
   const {results} = await db.prepare(
-    'SELECT m.user_id, m.display_name, m.role FROM game_members own ' +
-    'JOIN game_members m ON m.game_id = own.game_id WHERE own.game_id = ? AND own.user_id = ? ' +
+    'SELECT m.user_id, m.display_name, m.role FROM game_members m WHERE m.game_id = ? AND ? IS NOT NULL ' +
     'ORDER BY m.joined_at, m.user_id'
   ).bind(id, user.id).all();
   return results.length ? json({members: results}) : json({error: 'Кімнату не знайдено.'}, 404);
@@ -114,10 +122,8 @@ export function ensureRoomSchema(db) {
   return roomSchemas.get(db);
 }
 
-async function roomMessages(request, db, user, gameId) {
-  const membership = await db.prepare(
-    'SELECT 1 AS allowed FROM game_members WHERE game_id = ? AND user_id = ?'
-  ).bind(gameId, user.id).first();
+async function roomMessages(request, db, user, gameId,env={}) {
+  const membership=await portalMember(db,user,gameId,env);
   if (!membership) return json({error: 'Кімнату не знайдено.'}, 404);
 
   await ensureRoomSchema(db);
@@ -141,16 +147,15 @@ async function roomMessages(request, db, user, gameId) {
   }
   const result = await db.prepare(
     'INSERT INTO migration_room_messages (game_id, sender_id, recipient_id, body) ' +
-    'SELECT game_id, user_id, ?, ? FROM game_members own WHERE game_id = ? AND user_id = ? ' +
+    'SELECT ?, ?, ?, ? WHERE EXISTS(SELECT 1 FROM games WHERE id=?) ' +
     'AND (? IS NULL OR EXISTS (SELECT 1 FROM game_members target ' +
-    'WHERE target.game_id = own.game_id AND target.user_id = ? AND target.user_id <> own.user_id))'
-  ).bind(recipient, body, gameId, user.id, recipient, recipient).run();
+    'WHERE target.game_id = ? AND target.user_id = ? AND target.user_id <> ?))'
+  ).bind(gameId,user.id,recipient,body,gameId,recipient,gameId,recipient,user.id).run();
   return result.meta.changes ? json({sent: true}, 201) : json({error: 'Одержувача не знайдено.'}, 404);
 }
 
-async function roomBoard(request, db, user, gameId) {
-  const member = await db.prepare('SELECT role FROM game_members WHERE game_id = ? AND user_id = ?')
-    .bind(gameId, user.id).first();
+async function roomBoard(request, db, user, gameId,env={}) {
+  const member=await portalMember(db,user,gameId,env);
   if (!member) return json({error: 'Кімнату не знайдено.'}, 404);
   if (request.method === 'POST' && member.role !== 'keeper') {
     return json({error: 'Карту може додати ведучий кімнати.'}, 403);
@@ -205,20 +210,20 @@ export async function handleRooms(request, db, url, env={}) {
     }
     const user = await sessionUser(request, db);
     if (!user) return json({error: 'Спочатку увійди через Google.'}, 401);
-    await accountRole(db,user.id,env);
+    await accountRole(db,user.id,env);await ensureRoomSchema(db);
     const messageRoom = /^([a-f0-9-]{36})\/messages$/.exec(url.pathname.slice(route.length + 1));
     if (messageRoom && (request.method === 'GET' || request.method === 'POST')) {
-      return await roomMessages(request, db, user, messageRoom[1]);
+      return await roomMessages(request, db, user, messageRoom[1],env);
     }
     const boardRoom = /^([a-f0-9-]{36})\/board$/.exec(url.pathname.slice(route.length + 1));
     if (boardRoom && (request.method === 'GET' || request.method === 'POST')) {
-      return await roomBoard(request, db, user, boardRoom[1]);
+      return await roomBoard(request, db, user, boardRoom[1],{...env,portalAdminEdit:request.headers.get('X-Portal-Edit')==='1'});
     }
     if (request.method === 'GET') {
-      if (url.pathname === route) return await listRooms(db, user, env);
+      if (url.pathname === route) return await listRooms(db, user, {...env,portalAdminEdit:request.headers.get('X-Portal-Edit')==='1'});
       if (url.pathname === route + '/admin') return await adminOverview(db, user, env);
       const id = url.pathname.slice(route.length + 1);
-      if (/^[a-f0-9-]{36}$/.test(id)) return await roomMembers(db, user, id);
+      if (/^[a-f0-9-]{36}$/.test(id)) return await roomMembers(db, user, id,env);
     }
     if (request.method === 'POST' && [route, route + '/join'].includes(url.pathname)) {
       const data = await request.json().catch(() => null);

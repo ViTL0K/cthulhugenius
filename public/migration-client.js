@@ -85,8 +85,8 @@
   window.supabase={
     from:table=>new Query(table),rpc,
     auth:{
-      async getSession(){try{const r=await fetch('/api/migration/auth/session',{cache:'no-store'});if(!r.ok)throw Error('Вхід тимчасово недоступний.');const {user}=await r.json();return {data:{session:user?{access_token:'google-cookie-session',user:{...user,email:'',user_metadata:{display_name:user.display_name},is_anonymous:false}}:null},error:null};}catch(e){return {data:{session:null},error:{message:e.message}};}},
-      async signOut(){for(const c of channels)await c.unsubscribe();try{const r=await fetch('/api/migration/auth/logout',{method:'POST'});if(!r.ok)throw Error('Не вдалося вийти.');return {error:null};}catch(e){return {error:{message:e.message}};}},
+      async getSession(){try{const r=await fetch('/api/migration/auth/session',{cache:'no-store'});if(!r.ok)throw Error('Вхід тимчасово недоступний.');const {user}=await r.json();return {data:{session:user?{access_token:'google-cookie-session',user:{...user,email:user.email||'',user_metadata:{display_name:user.display_name},is_anonymous:false}}:null},error:null};}catch(e){return {data:{session:null},error:{message:e.message}};}},
+      async signOut(){for(const c of channels)await c.unsubscribe();try{const r=await fetch('/api/migration/auth/logout',{method:'POST'});if(!r.ok)throw Error('Не вдалося вийти.');limited=null;window.portalSession?.ended();return {error:null};}catch(e){return {error:{message:e.message}};}},
       async signInWithPassword(){location.href='/api/migration/auth/google';return {data:{},error:null};},
       async signUp(){location.href='/api/migration/auth/google';return {data:{},error:null};},
     },

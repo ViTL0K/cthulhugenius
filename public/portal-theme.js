@@ -18,7 +18,9 @@
  const loadedFonts=new Set();
  function ensureFont(id){const f=fontCatalog.find(f=>f.id===id);if(!f?.remote||loadedFonts.has(id))return;loadedFonts.add(id);const link=document.createElement("link");link.rel="stylesheet";link.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(f.name).replace(/%20/g,"+")+":wght@400&display=swap";link.dataset.fontFamily=id;document.head.append(link);}
  function fontStack(id){return fontCatalog.find(f=>f.id===id)?.stack||fontCatalog[0].stack;}
- const read=k=>{try{return localStorage.getItem(k);}catch{return null;}},write=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}};
+ let account=null;try{account=sessionStorage.getItem('cth-theme-account');}catch{}
+ const scoped=k=>account?k+':user:'+account:k;
+ const read=k=>{try{return localStorage.getItem(scoped(k));}catch{return null;}},write=(k,v)=>{try{v===null?localStorage.removeItem(scoped(k)):localStorage.setItem(scoped(k),v);}catch{}};
  const valid=v=>/^#[0-9a-f]{6}$/i.test(v||''),rgb=h=>h.slice(1).match(/../g).map(x=>parseInt(x,16));
  const mix=(a,b,t)=>'#'+rgb(a).map((v,i)=>Math.round(v*(1-t)+rgb(b)[i]*t).toString(16).padStart(2,'0')).join('');
  const ink=h=>rgb(h).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0)>.179?'#101613':'#F4F1E7';
@@ -32,6 +34,7 @@
  function style(host,settings){for(const [key,value]of Object.entries(variables(colors(settings))))host.style.setProperty(key,value);host.dataset.theme=settings.pattern;host.dataset.palette=settings.preset;host.dataset.liveBackground=settings.motion?'on':'off';host.dataset.portalFont=settings.font;if(settings.custom)host.dataset.customColors='true';else delete host.dataset.customColors;const family=fontStack(settings.font);host.style.setProperty('--portal-body-font',family);host.style.setProperty('--portal-heading-font',family);}
  let current=load();
  function apply(settings=current,persist=false){current=settings;ensureFont(current.font);style(document.documentElement,current);if(document.body)style(document.body,current);if(persist){write('cth-palette',current.preset);write('cth-theme',current.pattern);write('cth-portal-colors',current.custom?JSON.stringify(current.custom):null);write('cth-portal-font',current.font);write('cth-live-background',current.motion?'on':'off');}return current;}
- window.portalTheme={presets,patterns,fonts,fontCatalog,fontStack,ensureFont,load,colors,variables,style,apply,get current(){return current;}};
- apply();document.addEventListener('DOMContentLoaded',()=>apply());window.addEventListener('storage',e=>{if(e.key===null||['cth-palette','cth-theme','cth-portal-colors','cth-portal-font','cth-live-background'].includes(e.key))apply(load());});
+ function setAccount(id){if(account===id)return;let first=false;try{first=!localStorage.getItem('cth-theme-first-account');if(first)localStorage.setItem('cth-theme-first-account',id);sessionStorage.setItem('cth-theme-account',id);}catch{}const previous=current;account=id;if(first)apply(previous,true);else apply(load());}
+ window.portalTheme={setAccount,presets,patterns,fonts,fontCatalog,fontStack,ensureFont,load,colors,variables,style,apply,get current(){return current;}};
+ apply();document.addEventListener('DOMContentLoaded',()=>apply());window.addEventListener('storage',e=>{if(e.key===null||['cth-palette','cth-theme','cth-portal-colors','cth-portal-font','cth-live-background'].includes(e.key)||account&&e.key?.endsWith(':user:'+account))apply(load());});
 })();

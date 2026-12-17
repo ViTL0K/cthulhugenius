@@ -21,7 +21,7 @@ export async function handleAccess(request,ctx,access,parts){
  fail('Метод недоступний.',405);
 }
 export async function handleNotes(request,ctx,access,parts){
- if(!access.owner)fail('Нотатки ведучого недоступні.',404);if(parts.length!==2)fail('Невідомий об’єкт.',404);await entity(ctx,access,parts[0],parts[1]);const db=ctx.db,w=access.world.id;
+ if(!access.owner||access.notes===false)fail('Нотатки ведучого недоступні.',404);if(parts.length!==2)fail('Невідомий об’єкт.',404);await entity(ctx,access,parts[0],parts[1]);const db=ctx.db,w=access.world.id;
  const row=await db.prepare('SELECT note,revision FROM world_private_notes WHERE world_id=? AND entity_type=? AND entity_id=?').bind(w,parts[0],parts[1]).first();
  if(request.method==='GET')return json({note:row?.note||'',revision:row?.revision||0});
  if(request.method==='PUT'){owner(access);const a=await body(request);keys(a,['note','revision']);const note=string(a.note,30000);integer(a.revision,0,Number.MAX_SAFE_INTEGER);let saved;if(!row&&a.revision===0)saved=await db.prepare('INSERT INTO world_private_notes(world_id,entity_type,entity_id,note,updated_at) VALUES(?,?,?,?,?)').bind(w,parts[0],parts[1],note,now()).run();else saved=await db.prepare('UPDATE world_private_notes SET note=?,revision=revision+1,updated_at=? WHERE world_id=? AND entity_type=? AND entity_id=? AND revision=?').bind(note,now(),w,parts[0],parts[1],a.revision).run();changed(saved);return json({revision:a.revision+1});}

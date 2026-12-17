@@ -1,3 +1,6 @@
+import {handleCollaboration} from './collaboration.mjs';
+import {collaborationContext,guardStaffRequest,collaborationResponse} from './collaboration-guard.mjs';
+import {staffPermission,materialPermissions,auditStatement} from './collaboration-access.mjs';
 import {handleCampaigns} from './campaigns.mjs';
 import {assertCampaignLaunch} from './campaign-gate.mjs';
 import {heroRpc,syncPersonalHero} from './personal-heroes.mjs';
@@ -32,13 +35,13 @@ async function ensure(db) {
 }
 export async function context(request,env) {
   const user=await sessionUser(request,env.DB);if(!user)fail('Спочатку увійди через Google.',401);
-  await ensure(env.DB);
+  await ensure(env.DB);await ensureRoomSchema(env.DB);
   const role=await accountRole(env.DB,user.id,env);
   const {results:members}=await env.DB.prepare('SELECT * FROM game_members WHERE user_id=?').bind(user.id).all();
-  return {db:env.DB,user,role,members};
+  return {db:env.DB,user,role,members,env};
 }
 const member=(ctx,game) => ctx.members.find(m=>m.game_id===game);
-function access(ctx,game,keeper=false) {const m=member(ctx,game);if(!m||keeper&&m.role!=='keeper')fail('Кімната недоступна.',403);return m;}
+function access(ctx,game,keeper=false) {const m=member(ctx,game);if(!m||keeper&&(m.role!=='keeper'||m.shared&&!m.staff.edit))fail('Кімната недоступна.',403);return m;}
 const admin=ctx=>{if(ctx.role!=='admin')fail('Потрібні права адміністратора.',403)};
 async function raw(ctx,table,game) {
   const q=game===undefined?'SELECT seq,data FROM migration_records WHERE table_name=? ORDER BY seq':'SELECT seq,data FROM migration_records WHERE table_name=? AND game_id=? ORDER BY seq';
@@ -46,9 +49,11 @@ async function raw(ctx,table,game) {
   return results.map(r=>({...JSON.parse(r.data),seq:r.seq}));
 }
 async function put(ctx,table,row,id=row.id||crypto.randomUUID()) {
+  const administrative=ctx.role==='admin'&&ctx.members.find(m=>m.game_id===row.game_id)?.staff?.admin;if(administrative)await auditStatement(ctx.db,ctx.user.id,'admin_record_edit_started','game',row.game_id,{table,id}).run();
   const data={...row,id};delete data.seq;
   await ctx.db.prepare('INSERT INTO migration_records(table_name,record_id,game_id,owner_id,data) VALUES(?,?,?,?,?) ON CONFLICT(table_name,record_id) DO UPDATE SET game_id=excluded.game_id,owner_id=excluded.owner_id,data=excluded.data')
     .bind(table,id,data.game_id||null,data.user_id||data.created_by||null,JSON.stringify(data)).run();
+  if(administrative)await auditStatement(ctx.db,ctx.user.id,'admin_record_edited','game',row.game_id,{table,id}).run();
   if(table==='investigator_sheets')await syncPersonalHero(ctx,data);
   return data;
 }
@@ -60,7 +65,7 @@ function visible(ctx,table,row){
   if(table==='feedback')return ctx.role==='admin'||row.user_id===ctx.user.id;
   if(table==='keeper_access_requests')return ctx.role==='admin'||row.user_id===ctx.user.id;
   if(!m)return false;
-  if(table==='private_notes')return m.role==='keeper'&&row.user_id===ctx.user.id;
+  if(table==='private_notes')return m.role==='keeper'&&(m.shared?m.staff.notes:row.user_id===ctx.user.id);
   if(table==='investigator_sheets')return m.role==='keeper'||row.user_id===ctx.user.id;
   if(table==='game_character_sheets')return m.role==='keeper'||row.assigned_user_id===ctx.user.id&&row.players_visible!==false;
   if(table==='hidden_materials')return m.role==='keeper'||Boolean(row.revealed_at&&(row.audience==='all'||row.target_user_id===ctx.user.id));
@@ -79,10 +84,10 @@ function matches(row,filters=[]) {return filters.every(([op,key,value])=>{
 async function rows(ctx,table,gameScope) {
   if(table==='account_roles'){admin(ctx);return (await ctx.db.prepare('SELECT * FROM account_roles').all()).results.map(r=>({...r,role:r.user_id===ctx.user.id?'admin':r.role==='admin'?'keeper':r.role}));}
   if(table==='games'){
-    const {results}=await ctx.db.prepare('SELECT g.* FROM games g JOIN game_members m ON m.game_id=g.id WHERE m.user_id=?').bind(ctx.user.id).all();
+    const {results}=await ctx.db.prepare('SELECT g.* FROM games g WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ctx.members.map(m=>m.game_id))).all();
     const covers=await raw(ctx,'covers');return results.map(g=>({...g,cover_data:covers.find(c=>c.game_id===g.id)?.cover_data||''}));
   }
-  if(table==='game_members')return (await ctx.db.prepare('SELECT m.* FROM game_members m JOIN game_members own ON own.game_id=m.game_id WHERE own.user_id=?').bind(ctx.user.id).all()).results;
+  if(table==='game_members'){const list=(await ctx.db.prepare('SELECT m.* FROM game_members m WHERE game_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ctx.members.map(m=>m.game_id))).all()).results;for(const m of ctx.members.filter(m=>m.shared)){const own=list.find(r=>r.user_id===ctx.user.id&&r.game_id===m.game_id);if(own)own.role=m.staff.edit?'keeper':'player';else list.push({...m,role:m.staff.edit?'keeper':'player'});}return list;}
   if(!tables.has(table)||['boards','covers','files','rules'].includes(table))fail('Невідомий розділ.',404);
   const data=(await raw(ctx,table,gameScope)).filter(r=>visible(ctx,table,r));
   if(table==='room_messages'){
@@ -97,8 +102,8 @@ function canWrite(ctx,table,row,op){
   if(table==='feedback'){if(ctx.role==='admin')return;if(op!=='insert'||row.user_id!==ctx.user.id)fail('Запит недоступний.',403);return;}
   if(table==='homepage_quotes'){if(!['admin','keeper'].includes(ctx.role))fail('Потрібні права ведучого.',403);return;}
   if(table==='keeper_access_requests'){if(ctx.role==='admin')return;if(op!=='insert'||row.user_id!==ctx.user.id)fail('Запит недоступний.',403);return;}
-  const m=access(ctx,row.game_id);
-  if(table==='private_notes'){if(m.role!=='keeper'||row.user_id!==ctx.user.id)fail('Нотатка недоступна.',403);return;}
+  const m=access(ctx,row.game_id);if(m.shared&&!['room_messages','dice_rolls'].includes(table)&&(!m.staff.edit||['investigator_sheets','game_character_sheets'].includes(table)&&!m.staff.show))fail('Недостатньо прав редагування.',403);
+  if(table==='private_notes'){if(m.role!=='keeper'||(m.shared?!m.staff.notes:row.user_id!==ctx.user.id))fail('Нотатка недоступна.',403);return;}
   if(table==='investigator_sheets'){if(m.role!=='keeper'&&row.user_id!==ctx.user.id)fail('Лист недоступний.',403);return;}
   if(table==='game_character_sheets'){if(m.role==='keeper')return;if(op!=='update'||row.assigned_user_id!==ctx.user.id||row.players_visible===false)fail('Лист недоступний.',403);return;}
   if(table==='room_messages'||table==='dice_rolls'){if(op!=='insert')fail('Дія недоступна.',403);return;}
@@ -167,7 +172,7 @@ async function validateMessage(ctx,table,row){
   return {...row,visibility,recipient_id:recipient,[table==='dice_rolls'?'actor_id':'sender_id']:ctx.user.id};
 }
 async function roomCall(ctx,request,env,path,data){
-  const response=await handleRooms(new Request(new URL('/api/migration/rooms'+path,request.url),{method:data?'POST':'GET',headers:{Cookie:request.headers.get('Cookie')||'',Origin:new URL(request.url).origin,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined}),env.DB,new URL('/api/migration/rooms'+path,request.url),env);
+  const response=await handleRooms(new Request(new URL('/api/migration/rooms'+path,request.url),{method:data?'POST':'GET',headers:{Cookie:request.headers.get('Cookie')||'',Origin:new URL(request.url).origin,'Content-Type':'application/json',...(ctx.adminEdit?{'X-Portal-Edit':'1'}:{})},body:data?JSON.stringify(data):undefined}),env.DB,new URL('/api/migration/rooms'+path,request.url),env);
   const result=await response.json();if(!response.ok)fail(result.error,response.status);return result;
 }
 async function rpc(ctx,name,a,request,env){
@@ -179,7 +184,7 @@ async function rpc(ctx,name,a,request,env){
   if(name==='my_account_role')return ctx.role;
   if(name==='submit_feedback'){const text=String(a.text||'').trim();if(!text||text.length>4000)fail('Вкажи опис до 4000 символів.');return put(ctx,'feedback',{user_id:ctx.user.id,display_name:ctx.user.display_name,kind:String(a.kind||'Повідомлення').slice(0,100),text,status:'new',created_at:now()});}
   if(['list_personal_heroes','create_personal_hero','get_personal_hero','save_personal_hero','archive_personal_hero','assign_personal_hero'].includes(name)){await ensureRoomSchema(ctx.db);return heroRpc(ctx,name,a);}
-  if(name==='list_my_games'){const r=await roomCall(ctx,request,env,'');return r.rooms.map(g=>({...g,room_code:g.code}));}
+  if(name==='list_my_games'){const r=await roomCall(ctx,request,env,'');if(ctx.role==='admin'&&a.target_game&&!r.rooms.some(g=>g.id===a.target_game)){const g=await ctx.db.prepare('SELECT id,title,description,room_code AS code,COALESCE((SELECT archived FROM game_lifecycle WHERE game_id=games.id),0) AS archived FROM games WHERE id=?').bind(a.target_game).first();if(g)r.rooms.push({...g,shared:true,role:ctx.adminEdit?'keeper':'player'});}return r.rooms.map(g=>({...g,room_code:g.code}));}
   if(name==='create_game')return roomCall(ctx,request,env,'',{title:a.game_title,description:a.game_description});
   if(name==='join_game')return roomCall(ctx,request,env,'/join',{code:a.code_to_join,player_name:a.player_name});
   if(name==='assign_game_character_sheet'){
@@ -195,7 +200,7 @@ async function rpc(ctx,name,a,request,env){
   const game=a.target_game;const m=access(ctx,game);
   if(['get_tabletop_state','set_tabletop_background','set_tabletop_canvas','save_tabletop_scene','activate_tabletop_scene','delete_tabletop_scene','move_tabletop_token','remove_tabletop_token','set_evidence_background','get_evidence_background','move_evidence_sector','set_evidence_link_style','bind_evidence_material','set_evidence_style','attach_evidence_object','detach_evidence_object','add_evidence_object','edit_evidence_object','move_evidence_object','remove_evidence_object','get_evidence_image','add_evidence_link','remove_evidence_link'].includes(name)){await assertCampaignLaunch(ctx.db,ctx.user.id,game);return tabletopRpc(ctx,name,a);}
   if(['set_game_archived','update_game_details'].includes(name)){
-    const owner=await ctx.db.prepare('SELECT keeper_id FROM games WHERE id=?').bind(game).first();if(m.role!=='keeper'||ctx.role!=='admin'&&owner?.keeper_id!==ctx.user.id)fail('Пригодою керує її власник.',403);
+    const owner=await ctx.db.prepare('SELECT keeper_id FROM games WHERE id=?').bind(game).first();if(m.role!=='keeper'||ctx.role!=='admin'&&owner?.keeper_id!==ctx.user.id&&!(name==='update_game_details'&&m.staff?.show))fail('Пригодою керує її власник.',403);
     if(name==='set_game_archived'){if(typeof a.archived!=='boolean')fail('Перевір стан архіву.');await ensureRoomSchema(ctx.db);await ctx.db.prepare('INSERT INTO game_lifecycle(game_id,archived) VALUES(?,?) ON CONFLICT(game_id) DO UPDATE SET archived=excluded.archived').bind(game,Number(a.archived)).run();}
     else{const title=typeof a.title==='string'?a.title.trim():'',description=typeof a.description==='string'?a.description.trim():'';if(!title||title.length>100||description.length>1000)fail('Перевір назву та опис пригоди.');await ctx.db.prepare('UPDATE games SET title=?,description=? WHERE id=?').bind(title,description,game).run();}
     await event(ctx,game,'room-updated');return {ok:true};
@@ -285,12 +290,13 @@ async function rpc(ctx,name,a,request,env){
 }
 async function fileApi(ctx,request,url) {
   const path=url.searchParams.get('path')||'';const game=path.split('/')[0];
+  if(request.method==='GET'&&!member(ctx,game)&&['keeper','admin'].includes(ctx.role)&&!url.searchParams.has('list')){const rights=await materialPermissions(ctx,'room_material',game),cards=(await ctx.db.prepare('SELECT id FROM room_material_cards WHERE game_id=? AND file_path=?').bind(game,path).all()).results;if(cards.some(c=>rights.get(c.id)?.read))ctx.members.push({game_id:game,user_id:ctx.user.id,role:'player',materialOnly:true});}
   let pinnedAccess=false;if(request.method==='GET'&&url.searchParams.has('material_object')&&!url.searchParams.has('list')){const target=url.searchParams.get('target_game'),membership=member(ctx,target);if(!membership)fail('Кімната недоступна.',403);const material=await readEvidenceMaterial(ctx,target,url.searchParams.get('material_object'),membership.role==='keeper');if(material.file_path!==path)fail('Файл недоступний.',404);pinnedAccess=true;}
   const sceneUpload=request.method==='PUT'&&url.searchParams.has('scene');if(!pinnedAccess)access(ctx,game,!sceneUpload&&(url.searchParams.has('list')||request.method!=='GET'));if(sceneUpload){const current=await tabletopRpc(ctx,'get_tabletop_state',{target_game:game});if(current.scene.id!==url.searchParams.get('scene'))fail('Сцена змінилася. Онови стіл.',409);}
   if(request.method==='GET'&&url.searchParams.has('list'))return json({data:(await raw(ctx,'files',game)).map(f=>({id:f.id,name:f.id.slice(game.length+1),created_at:f.created_at,metadata:{mimetype:f.type}}))});
   const existing=(await raw(ctx,'files',game)).find(r=>r.id===path);
-  if(request.method==='GET'&&!pinnedAccess&&member(ctx,game).role!=='keeper'){
-    const allowed=await libraryFileAccess(ctx.db,game,path,ctx.user.id);
+  if(request.method==='GET'&&!pinnedAccess&&(member(ctx,game).role!=='keeper'||member(ctx,game).shared&&!member(ctx,game).staff.notes)){
+    let allowed=await libraryFileAccess(ctx.db,game,path,ctx.user.id);if(member(ctx,game).shared||member(ctx,game).materialOnly){const rights=await materialPermissions(ctx,'room_material',game),cards=(await ctx.db.prepare('SELECT id FROM room_material_cards WHERE game_id=? AND file_path=?').bind(game,path).all()).results;allowed=cards.some(c=>rights.get(c.id)?.read)||existing?.uploaded_by===ctx.user.id;}
     const activeLibrary=await ctx.db.prepare('SELECT 1 AS active FROM room_material_versions WHERE game_id=?').bind(game).first();
     let sceneAllowed=false;if(existing?.scene_id){const current=await tabletopRpc(ctx,'get_tabletop_state',{target_game:game});sceneAllowed=current.evidence.objects.some(o=>o.file_path===path);}if(!sceneAllowed&&(existing?.scene_id||allowed===false||(allowed===null&&activeLibrary)))fail('Файл недоступний.',404);
   }
@@ -309,7 +315,7 @@ async function fileApi(ctx,request,url) {
   if(!['application/pdf','image/png','image/jpeg','image/webp','image/gif','image/avif','image/heic','image/heif','image/bmp',...(sceneUpload?['text/plain','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']:[])].includes(type))fail('Дозволені зображення та PDF.');
   const chunkStatements=fileChunks(ctx.db,path,bytes);
   for(let i=0;i<chunkStatements.length;i+=20)await ctx.db.batch(chunkStatements.slice(i,i+20));
-  await put(ctx,'files',{game_id:game,type,size:bytes.byteLength,created_at:now(),...(sceneUpload?{scene_id:url.searchParams.get('scene'),name:(url.searchParams.get('name')||'Файл').slice(0,200),uploaded_by:ctx.user.id}:{})},path);return json({data:{path}});
+  await put(ctx,'files',{game_id:game,type,size:bytes.byteLength,created_at:now(),uploaded_by:ctx.user.id,...(sceneUpload?{scene_id:url.searchParams.get('scene'),name:(url.searchParams.get('name')||'Файл').slice(0,200),uploaded_by:ctx.user.id}:{})},path);return json({data:{path}});
 }
 const transientSweeps=new WeakMap();
 async function realtime(ctx,request,input){
@@ -421,9 +427,7 @@ async function adminApi(ctx,request,url,env){
   if(room){
     const game=await ctx.db.prepare('SELECT * FROM games WHERE id=?').bind(room[1]).first();if(!game)fail('Кімнату не знайдено.',404);
     if(room[2]==='open'){
-      const name=Array.from(ctx.user.display_name.trim()||'Адміністратор').slice(0,24).join('');
-      await ctx.db.prepare("INSERT INTO game_members(game_id,user_id,display_name,role) VALUES(?,?,?,'keeper') ON CONFLICT(game_id,user_id) DO UPDATE SET role='keeper'").bind(game.id,ctx.user.id,name).run();
-      await event(ctx,game.id,'member-updated');return json({url:'/migration/?workspace=1&room='+game.id});
+      await auditStatement(ctx.db,ctx.user.id,'admin_opened','game',game.id,{mode:data.edit?'edit':'view'}).run();return json({url:'/migration/?workspace=1&room='+game.id+(data.edit?'&staff_edit=1':'')});
     }
     const title=typeof data.title==='string'?data.title.trim():'';const description=typeof data.description==='string'?data.description.trim():'';
     if(!title||title.length>100||description.length>1000)fail('Вкажи назву до 100 символів і опис до 1000 символів.');
@@ -443,17 +447,22 @@ export async function handleMigration(request,env){
       const {results}=await env.DB.prepare("SELECT data FROM migration_records WHERE table_name='homepage_quotes' ORDER BY seq LIMIT 100").all();
       return json({quotes:results.map(r=>JSON.parse(r.data)).map(r=>({id:r.id,text:r.quote_text,author:r.author||'',date:r.quote_date||''}))});
     }
-    const ctx=await context(request,env);
-    if(url.pathname==='/api/migration/campaigns'||url.pathname.startsWith('/api/migration/campaigns/'))return await handleCampaigns(request,ctx,url);
-    if(url.pathname==='/api/migration/worlds'||url.pathname.startsWith('/api/migration/worlds/'))return await handleWorlds(request,ctx,url);
-    if(url.pathname.startsWith('/api/migration/library/'))return await handleMaterialLibrary(request,ctx,url);
-    if(url.pathname.startsWith('/api/migration/admin/'))return await adminApi(ctx,request,url,env);
+    const ctx=await collaborationContext(await context(request,env),request,env);
+    if(url.pathname.startsWith('/api/migration/collaboration/'))return await handleCollaboration(request,ctx,url);
+    await guardStaffRequest(ctx,request,url);
+    if(ctx.dropGMNote){const data=await request.clone().json();delete data.gm_note;request=new Request(request,{body:JSON.stringify(data)});}
+    if(ctx.staffScope&&request.headers.has('If-None-Match')){const headers=new Headers(request.headers);headers.delete('If-None-Match');request=new Request(request,{headers});}
+    const finish=response=>collaborationResponse(ctx,response);
+    if(url.pathname==='/api/migration/campaigns'||url.pathname.startsWith('/api/migration/campaigns/'))return await finish(await handleCampaigns(request,ctx,url));
+    if(url.pathname==='/api/migration/worlds'||url.pathname.startsWith('/api/migration/worlds/'))return await finish(await handleWorlds(request,ctx,url));
+    if(url.pathname.startsWith('/api/migration/library/'))return await finish(await handleMaterialLibrary(request,ctx,url));
+    if(url.pathname.startsWith('/api/migration/admin/')){const result=await adminApi(ctx,request,url,env);if(request.method!=='GET'&&result.ok){const game=/\/rooms\/([a-f0-9-]{36})/.exec(url.pathname)?.[1];await auditStatement(ctx.db,ctx.user.id,'admin_action',game?'game':'site',game||'portal',{path:url.pathname,method:request.method}).run();}return result;}
     if(url.pathname==='/api/migration/files')return await fileApi(ctx,request,url);
     if(url.pathname.startsWith('/api/portal-rules'))return await rulesApi(ctx,request,url);
     if(url.pathname==='/api/migration/bridge'&&request.method==='POST'){
       const input=await request.json();if(JSON.stringify(input).length>2000000)fail('Запис завеликий.',413);
       const data=input.kind==='rpc'?await rpc(ctx,input.name,input.args||{},request,env):input.kind==='realtime'?await realtime(ctx,request,input):await query(ctx,input);
-      return json({data,error:null});
+      return await finish(json({data,error:null}));
     }
     if(url.pathname.startsWith('/api/direct-messages/')){
       const game=url.pathname.slice('/api/direct-messages/'.length);access(ctx,game);

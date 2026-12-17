@@ -54,6 +54,7 @@ async function startSignIn(env) {
     redirect_uri: env.GOOGLE_REDIRECT_URI,
     response_type: 'code',
     scope: 'openid email profile',
+    prompt: 'select_account',
     state,
     code_challenge: await digest(verifier),
     code_challenge_method: 'S256',
@@ -178,7 +179,7 @@ export async function sessionUser(request, db) {
   const token = getCookie(request, sessionCookie);
   if (!tokenPattern.test(token ?? '')) return null;
   const user=await db.prepare(
-    'SELECT u.id, u.display_name FROM site_sessions s JOIN site_users u ON u.id = s.user_id ' +
+    'SELECT u.id, u.display_name, u.email FROM site_sessions s JOIN site_users u ON u.id = s.user_id ' +
     'WHERE s.token_hash = ? AND s.expires_at > ?'
   ).bind(await digest(token), Math.floor(Date.now() / 1000)).first();
   return user;
@@ -195,7 +196,7 @@ async function signOut(request, db, origin) {
   if (tokenPattern.test(token ?? '')) {
     await db.prepare('DELETE FROM site_sessions WHERE token_hash = ?').bind(await digest(token)).run();
   }
-  return redirect(landingPath, [cookie(sessionCookie, '', 0)]);
+  const headers=new Headers(noStore);headers.append('Set-Cookie',cookie(sessionCookie,'',0));headers.append('Set-Cookie',cookie(flowCookie,'',0));if(request.headers.get('Accept')?.includes('text/html')){headers.set('Location',landingPath);return new Response(null,{status:303,headers});}return Response.json({signed_out:true},{headers});
 }
 
 export async function handleGoogleAuth(request, env) {

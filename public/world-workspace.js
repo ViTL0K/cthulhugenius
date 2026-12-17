@@ -1,7 +1,7 @@
 /* Minimal atlas shell. Views are local to user + adventure + world; no room broadcasts or polling. */
 (()=>{
  const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
- window.createWorldWorkspace=({state,mount,navMount,onActivate=()=>{},onBoard,onCase,storage=localStorage,onError=()=>{}})=>{
+ window.createWorldWorkspace=({worldId:fixedWorldId=null,state,mount,navMount,onActivate=()=>{},onBoard,onCase,storage=localStorage,onError=()=>{}})=>{
   const panel=make('section',undefined,'world-workspace'),nav=make('nav',undefined,'world-workspace-tabs');panel.hidden=true;nav.setAttribute('aria-label','Світ і розслідування');mount.append(panel);navMount.insertBefore(nav,navMount.querySelector('.vtt-stage-slot'));let generation=0,controller=null,active=false,view='atlas',world=null,scope='',local={place:null,path:[],views:{}},paint=()=>{},saveTimer=null,panDrag=null,mapCleanup=()=>{};const cache=new Map();
   const buttons=new Map(),key=()=>['cth-world-view-143',scope,world?.id].join(':'),currentScope=()=>state.userId+':'+state.gameId;
   function save(){if(world)try{storage.setItem(key(),JSON.stringify(local));}catch{}}
@@ -15,7 +15,7 @@
    if(next==='board'||next==='case'){cancel();active=false;panel.hidden=true;view=next;for(const [k,b]of buttons)b.setAttribute('aria-current',k===next?'page':'false');(next==='board'?onBoard:onCase)();return;}
    cancel();onActivate();active=true;view=next;panel.hidden=false;for(const [k,b]of buttons)b.setAttribute('aria-current',k===view?'page':'false');const token=generation;controller=new AbortController();const signal=controller.signal;panel.replaceChildren(make('p','Завантаження…'));const nextScope=currentScope();if(scope!==nextScope){scope=nextScope;world=null;local={place:null,path:[],views:{}};cache.clear();}
    try{
-    const data=await api('/api/migration/worlds?game_id='+encodeURIComponent(state.gameId),signal);if(!valid(token))return;if(!data.world){panel.replaceChildren(make('p','До пригоди ще не прив’язано світ.'));return;}if(world?.id!==data.world.id){world=data.world;load();}else world=data.world;
+    const data=await api(fixedWorldId?'/api/migration/worlds/'+fixedWorldId:'/api/migration/worlds?game_id='+encodeURIComponent(state.gameId),signal);if(!valid(token))return;if(!data.world){panel.replaceChildren(make('p','До пригоди ще не прив’язано світ.'));return;}if(world?.id!==data.world.id){world=data.world;load();}else world=data.world;
     const base='/api/migration/worlds/'+world.id,context='game_id='+encodeURIComponent(state.gameId);
     if(view==='campaign'){panel.replaceChildren();await window.openCampaignBoards({worldId:world.id,userId:state.userId,gameId:state.gameId,mount:panel});return;}
     if(view==='travel'){const data=await api(base+'/atlas/routes?'+context+'&page=0',signal);if(!valid(token))return;panel.replaceChildren(make('h3','Подорожі'));await routes(base,context,0,data,token,signal);return;}

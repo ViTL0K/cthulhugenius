@@ -1,7 +1,7 @@
 import {createFeedbackView} from './admin-feedback.js?v=115';
 import {createAdminEditor} from './admin-editor.js?v=101';
 const $=s=>document.querySelector(s);
-const labels={overview:'Огляд порталу',rooms:'Пригоди й кімнати',sheets:'Листи персонажів',content:'Наповнення сайту',accounts:'Акаунти та ролі',requests:'Запити на права ведучого',feedback:'Повідомлення та ідеї'};
+const labels={staff:'Світи й ігри ведучих',overview:'Огляд порталу',rooms:'Пригоди й кімнати',sheets:'Листи персонажів',content:'Наповнення сайту',accounts:'Акаунти та ролі',requests:'Запити на права ведучого',feedback:'Повідомлення та ідеї'};
 const roleNames={admin:'Адміністратор',keeper:'Ведучий',player:'Гравець'};
 let state=null,editingRoom=null,section='overview';
 function node(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}
@@ -9,16 +9,16 @@ function button(text,action,className){const b=node('button',text,className);b.t
 function status(text,error=false){$('#status').textContent=text;$('#status').classList.toggle('error',error);}
 async function api(path,body){const r=await fetch('/api/migration/admin/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(typeof data.error==='string'?data.error:data.error?.message||'Не вдалося виконати запит.');return data;}
 async function run(control,action){control.disabled=true;try{await action();}catch(e){status(e.message,true);}finally{control.disabled=false;}}
-function selectSection(name){if(!labels[name])return;section=name;for(const el of document.querySelectorAll('.panel'))el.hidden=el.id!==name;for(const b of document.querySelectorAll('nav [data-section]'))b.setAttribute('aria-current',b.dataset.section===name?'page':'false');$('#page-title').textContent=labels[name];history.replaceState(null,'','#'+name);}
+function selectSection(name){if(!labels[name])return;if(name==='staff'&&!$('#staff').dataset.loaded){$('#staff').dataset.loaded='true';void window.mountStaffCatalog($('#staff'),{admin:true,userId:state.user.id});}section=name;for(const el of document.querySelectorAll('.panel'))el.hidden=el.id!==name;for(const b of document.querySelectorAll('nav [data-section]'))b.setAttribute('aria-current',b.dataset.section===name?'page':'false');$('#page-title').textContent=labels[name];history.replaceState(null,'','#'+name);}
 function empty(text){return node('div',text,'empty');}
-const editor=createAdminEditor({document,window,openRoom:async game=>(await api('rooms/'+encodeURIComponent(game)+'/open',{})).url,onClose:()=>refresh()});
+const editor=createAdminEditor({document,window,openRoom:async game=>(await api('rooms/'+encodeURIComponent(game)+'/open',{edit:true})).url,onClose:()=>refresh()});
 async function contentTool(tool){if(tool==='materials'){chooseMaterialRoom();return;}await editor.open({tool});}
 function chooseMaterialRoom(){const dialog=$('#admin-room-picker'),list=$('#admin-room-options');list.replaceChildren(...(state.rooms.length?state.rooms.map(room=>button(room.title+' · '+room.room_code,async()=>{dialog.close();await editor.open({game:room.id,tool:'materials'});} )):[empty('Спочатку створи пригоду в розділі «Пригоди й кімнати».')]));dialog.showModal();}
 $('#close-room-picker').addEventListener('click',()=>$('#admin-room-picker').close());
 async function workspace(game,tool='',extra={}){
   if(tool){await editor.open({game,tool,extra});return;}
   let url='/migration/?workspace=1';
-  if(game)url=(await api('rooms/'+encodeURIComponent(game)+'/open',{})).url;
+  if(game)url=(await api('rooms/'+encodeURIComponent(game)+'/open',{edit:true})).url;
   const target=new URL(url,location.origin);if(tool)target.searchParams.set('tool',tool);for(const [key,value] of Object.entries(extra))if(value)target.searchParams.set(key,value);
   location.assign(target.pathname+target.search);
 }
