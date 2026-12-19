@@ -1,0 +1,2 @@
+/* Replace styleUrl/attribution to change the provider. Default style supplies attribution; use attribution for a custom provider. No game data or API keys here. */
+window.cthGeographyConfig={provider:'OpenFreeMap',styleUrl:'https://tiles.openfreemap.org/styles/liberty',attribution:'',fontStack:['Noto Sans Regular'],modernLabel:'Сучасна картографічна основа · кампанія починається 1971 року',defaultCenter:[-77.1,38.9],defaultZoom:9,presets:[{title:'США',bounds:[[-125,24],[-66,50]]},{title:'Вашингтон і Вірджинія',bounds:[[-77.55,38.6],[-76.75,39.25]]}]};

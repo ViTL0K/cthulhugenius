@@ -1,3 +1,4 @@
+import {ensureGeography} from './geography.mjs';
 import {ensureViewer} from './world-viewer-schema.mjs';
 import {presentation,readablePresentation} from './world-structure.mjs';
 import {ensureStructure} from './world-structure-schema.mjs';
@@ -147,7 +148,7 @@ export async function assetAccess(db,access,fileId,ctx){
 }
 
 async function handleWorldsInner(request,ctx,url){
- await ensureMaterialLibrary(ctx.db);await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureContinuity(ctx.db);await ensureEditor(ctx.db);await ensurePreviews(ctx.db);await ensureStructure(ctx.db);await ensureViewer(ctx.db);
+ await ensureMaterialLibrary(ctx.db);await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureContinuity(ctx.db);await ensureEditor(ctx.db);await ensurePreviews(ctx.db);await ensureStructure(ctx.db);await ensureViewer(ctx.db);await ensureGeography(ctx.db);
  try{
   const parts=url.pathname.slice('/api/migration/worlds'.length).split('/').filter(Boolean),db=ctx.db;
   if(!parts.length){
@@ -232,4 +233,4 @@ export async function handleWorlds(request,ctx,url){
  const tag='"'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')+'"',headers=new Headers(response.headers);headers.set('ETag',tag);headers.set('Cache-Control','private, no-cache');headers.set('Vary','Cookie');if(request.headers.get('If-None-Match')===tag)return new Response(null,{status:304,headers});return new Response(response.body,{status:response.status,headers});
 }
 
-export async function mayOpenWorldCommand(ctx,command,game){try{if(!command||typeof command!=='object'||!ctx.members.some(m=>m.game_id===game))return false;id(command.world_id);id(command.place_id);if(command.view_id!==null&&command.view_id!==undefined)id(command.view_id);if(!await ctx.db.prepare('SELECT 1 FROM game_worlds WHERE world_id=? AND game_id=?').bind(command.world_id,game).first())return false;await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureStructure(ctx.db);await ensureViewer(ctx.db);if(!await ctx.db.prepare('SELECT 1 FROM world_places WHERE world_id=? AND id=?').bind(command.world_id,command.place_id).first())return false;const access=await worldAccess(ctx,command.world_id,new URL('https://portal/?game_id='+encodeURIComponent(game))),p=await policy(ctx,access),mask=p.place(command.place_id);return !!(mask&CAP.marker)&&!!(mask&(command.view_id?CAP.map|CAP.description:CAP.description))&&await readablePresentation(ctx,access,command.place_id,command.view_id);}catch(e){if(e.status===400||e.status===403||e.status===404)return false;throw e;}}
+export async function mayOpenWorldCommand(ctx,command,game){try{if(!command||typeof command!=='object'||!ctx.members.some(m=>m.game_id===game))return false;id(command.world_id);id(command.place_id);if(command.view_id!==null&&command.view_id!==undefined)id(command.view_id);if(!await ctx.db.prepare('SELECT 1 FROM game_worlds WHERE world_id=? AND game_id=?').bind(command.world_id,game).first())return false;await ensureWorldSchema(ctx.db);await ensureAtlas(ctx.db);await ensureStructure(ctx.db);await ensureViewer(ctx.db);await ensureGeography(ctx.db);if(!await ctx.db.prepare('SELECT 1 FROM world_places WHERE world_id=? AND id=?').bind(command.world_id,command.place_id).first())return false;const access=await worldAccess(ctx,command.world_id,new URL('https://portal/?game_id='+encodeURIComponent(game))),p=await policy(ctx,access),mask=p.place(command.place_id);return !!(mask&CAP.marker)&&!!(mask&(command.view_id?CAP.map|CAP.description:CAP.description))&&await readablePresentation(ctx,access,command.place_id,command.view_id);}catch(e){if(e.status===400||e.status===403||e.status===404)return false;throw e;}}
